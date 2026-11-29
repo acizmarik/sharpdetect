@@ -8,10 +8,10 @@ namespace SharpDetect.Plugins.Descriptors.Intrinsics;
 public static class VolatileIntrinsicDescriptors
 {
     private const string VolatileTypeName = "System.Threading.Volatile";
+    private const string ThreadTypeName = "System.Threading.Thread";
 
-    private static readonly CorElementType[] PrimitiveTypes =
+    private static readonly CorElementType[] NumericTypes =
     [
-        CorElementType.ELEMENT_TYPE_BOOLEAN,
         CorElementType.ELEMENT_TYPE_I1,
         CorElementType.ELEMENT_TYPE_U1,
         CorElementType.ELEMENT_TYPE_I2,
@@ -26,18 +26,37 @@ public static class VolatileIntrinsicDescriptors
         CorElementType.ELEMENT_TYPE_U
     ];
 
-    private static readonly FieldAccessIntrinsicDescriptor[] AllIntrinsics =
+    private static readonly ArgumentTypeDescriptor[] VolatileTypes =
     [
-        .. PrimitiveTypes.Select(type => CreateRead(Sig.Simple(type), genericParametersCount: 0)),
-        .. PrimitiveTypes.Select(type => CreateWrite(Sig.Simple(type), genericParametersCount: 0)),
-        CreateRead(Sig.MethodTypeParameter(0), genericParametersCount: 1),
-        CreateWrite(Sig.MethodTypeParameter(0), genericParametersCount: 1),
+        Sig.Boolean,
+        .. NumericTypes.Select(Sig.Simple)
     ];
 
-    private static FieldAccessIntrinsicDescriptor CreateRead(ArgumentTypeDescriptor valueType, byte genericParametersCount)
+    private static readonly ArgumentTypeDescriptor[] ThreadVolatileTypes =
+    [
+        .. NumericTypes.Select(Sig.Simple),
+        Sig.Object
+    ];
+
+    private static readonly FieldAccessIntrinsicDescriptor[] AllIntrinsics =
+    [
+        .. VolatileTypes.Select(type => CreateRead(VolatileTypeName, "Read", type, genericParametersCount: 0)),
+        .. VolatileTypes.Select(type => CreateWrite(VolatileTypeName, "Write", type, genericParametersCount: 0)),
+        CreateRead(VolatileTypeName, "Read", Sig.MethodTypeParameter(0), genericParametersCount: 1),
+        CreateWrite(VolatileTypeName, "Write", Sig.MethodTypeParameter(0), genericParametersCount: 1),
+        .. ThreadVolatileTypes.Select(type => CreateRead(ThreadTypeName, "VolatileRead", type, genericParametersCount: 0)),
+        .. ThreadVolatileTypes.Select(type => CreateWrite(ThreadTypeName, "VolatileWrite", type, genericParametersCount: 0)),
+    ];
+
+    private static FieldAccessIntrinsicDescriptor CreateRead(
+        string typeName,
+        string methodName,
+        ArgumentTypeDescriptor valueType,
+        byte genericParametersCount)
     {
         return Create(
-            methodName: "Read",
+            typeName,
+            methodName,
             signature: MethodSignatureDescriptor.ForStaticMethod(
                 returnType: valueType,
                 parameterTypes: [Sig.ByRef(valueType)],
@@ -45,10 +64,15 @@ public static class VolatileIntrinsicDescriptors
             interpretation: FieldAccessIntrinsicInterpretation.VolatileRead);
     }
 
-    private static FieldAccessIntrinsicDescriptor CreateWrite(ArgumentTypeDescriptor valueType, byte genericParametersCount)
+    private static FieldAccessIntrinsicDescriptor CreateWrite(
+        string typeName,
+        string methodName,
+        ArgumentTypeDescriptor valueType,
+        byte genericParametersCount)
     {
         return Create(
-            methodName: "Write",
+            typeName,
+            methodName,
             signature: MethodSignatureDescriptor.ForStaticMethod(
                 returnType: Sig.Void,
                 parameterTypes: [Sig.ByRef(valueType), valueType],
@@ -57,13 +81,14 @@ public static class VolatileIntrinsicDescriptors
     }
 
     private static FieldAccessIntrinsicDescriptor Create(
+        string typeName,
         string methodName,
         MethodSignatureDescriptor signature,
         FieldAccessIntrinsicInterpretation interpretation)
     {
         return new FieldAccessIntrinsicDescriptor(
             MethodName: methodName,
-            DeclaringTypeFullName: VolatileTypeName,
+            DeclaringTypeFullName: typeName,
             VersionDescriptor: null,
             SignatureDescriptor: signature,
             Interpretation: interpretation);

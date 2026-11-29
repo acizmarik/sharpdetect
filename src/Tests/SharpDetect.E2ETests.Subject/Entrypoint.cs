@@ -553,6 +553,24 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_Field_VolatileCall_ReferenceType_Static_Write):
                     Test_Field_VolatileCall_ReferenceType_Static_Write();
                     break;
+                case nameof(Test_Field_ThreadVolatileCall_ValueType_Static_Read):
+                    Test_Field_ThreadVolatileCall_ValueType_Static_Read();
+                    break;
+                case nameof(Test_Field_ThreadVolatileCall_ValueType_Static_Write):
+                    Test_Field_ThreadVolatileCall_ValueType_Static_Write();
+                    break;
+                case nameof(Test_Field_ThreadVolatileCall_ValueType_Instance_Read):
+                    Test_Field_ThreadVolatileCall_ValueType_Instance_Read();
+                    break;
+                case nameof(Test_Field_ThreadVolatileCall_ValueType_Instance_Write):
+                    Test_Field_ThreadVolatileCall_ValueType_Instance_Write();
+                    break;
+                case nameof(Test_Field_ThreadVolatileCall_ReferenceType_Static_Read):
+                    Test_Field_ThreadVolatileCall_ReferenceType_Static_Read();
+                    break;
+                case nameof(Test_Field_ThreadVolatileCall_ReferenceType_Static_Write):
+                    Test_Field_ThreadVolatileCall_ReferenceType_Static_Write();
+                    break;
                 case nameof(Test_Field_ReferenceType_Instance_TernaryValueWrite):
                     Test_Field_ReferenceType_Instance_TernaryValueWrite();
                     break;
@@ -990,6 +1008,12 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_NoDataRace_InterlockedEnumFlag_PublishThenRead):
                     Test_NoDataRace_InterlockedEnumFlag_PublishThenRead();
+                    break;
+                case nameof(Test_NoDataRace_ThreadVolatileFlag_PublishThenRead):
+                    Test_NoDataRace_ThreadVolatileFlag_PublishThenRead();
+                    break;
+                case nameof(Test_DataRace_ThreadVolatileFlag_PlainWriteBeforeVolatileRead):
+                    Test_DataRace_ThreadVolatileFlag_PlainWriteBeforeVolatileRead();
                     break;
                 case nameof(Test_NoDataRace_LazyInitializer_PublishThenRead):
                     Test_NoDataRace_LazyInitializer_PublishThenRead();
