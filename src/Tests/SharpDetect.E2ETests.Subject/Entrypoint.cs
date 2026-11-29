@@ -91,6 +91,26 @@ namespace SharpDetect.E2ETests.Subject
                     Test_MonitorMethods_ExitIfLockTaken();
                     break;
 #endif
+                case nameof(Test_MonitorMethods_ContendedEnterExit):
+                    Test_MonitorMethods_ContendedEnterExit();
+                    break;
+                case nameof(Test_NoDataRace_LockInFirstChanceExceptionHandlerOfFailingLockRelease):
+                    Test_NoDataRace_LockInFirstChanceExceptionHandlerOfFailingLockRelease();
+                    break;
+                case nameof(Test_NoDataRace_LockInFirstChanceExceptionHandlerOfFailingLockWait):
+                    Test_NoDataRace_LockInFirstChanceExceptionHandlerOfFailingLockWait();
+                    break;
+#if NET9_0_OR_GREATER
+                case nameof(Test_LockMethods_LockInSynchronizationContextWaitOfContendedLock):
+                    Test_LockMethods_LockInSynchronizationContextWaitOfContendedLock();
+                    break;
+#endif
+                case nameof(Test_MonitorMethods_SynchronizedMethod):
+                    Test_MonitorMethods_SynchronizedMethod();
+                    break;
+                case nameof(Test_MonitorMethods_SynchronizedMethodLoop):
+                    Test_MonitorMethods_SynchronizedMethodLoop();
+                    break;
                 case nameof(Test_ThreadMethods_Join1):
                     Test_ThreadMethods_Join1();
                     break;
@@ -443,6 +463,9 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_Field_VolatileCall_ValueType_GenericStatic_Write):
                     Test_Field_VolatileCall_ValueType_GenericStatic_Write();
                     break;
+                case nameof(Test_Field_GenericMethodInstantiations_Static_Write):
+                    Test_Field_GenericMethodInstantiations_Static_Write();
+                    break;
                 case nameof(Test_Field_Atomic_ValueType_Instance_Increment):
                     Test_Field_Atomic_ValueType_Instance_Increment();
                     break;
@@ -499,6 +522,12 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_Field_Atomic_CompareExchangeOfByte):
                     Test_Field_Atomic_CompareExchangeOfByte();
+                    break;
+                case nameof(Test_Field_Atomic_GenericAndOfEnum):
+                    Test_Field_Atomic_GenericAndOfEnum();
+                    break;
+                case nameof(Test_Field_Atomic_GenericOrOfEnum):
+                    Test_Field_Atomic_GenericOrOfEnum();
                     break;
                 case nameof(Test_Field_Atomic_ValueType_OnValueType_Instance_Increment):
                     Test_Field_Atomic_ValueType_OnValueType_Instance_Increment();
@@ -1019,6 +1048,47 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_DataRace_AsyncContinuation_ConcurrentResumes_WriteWriteRace):
                     Test_DataRace_AsyncContinuation_ConcurrentResumes_WriteWriteRace();
                     break;
+#if NET11_0_OR_GREATER
+                case nameof(Test_RuntimeAsync_SuspendResume):
+                    Test_RuntimeAsync_SuspendResume();
+                    break;
+                case nameof(Test_RuntimeAsync_SuspendResume_WithAsyncDebugger):
+                    Test_RuntimeAsync_SuspendResume_WithAsyncDebugger();
+                    break;
+                case nameof(Test_RuntimeAsync_CallerContinuesOnCapturedContext):
+                    Test_RuntimeAsync_CallerContinuesOnCapturedContext();
+                    break;
+                case nameof(Test_RuntimeAsync_HookedTaskReturningMethods):
+                    Test_RuntimeAsync_HookedTaskReturningMethods();
+                    break;
+                case nameof(Test_NoDataRace_RuntimeAsync_WriteBeforeAwait_ReadAfterResume):
+                    Test_NoDataRace_RuntimeAsync_WriteBeforeAwait_ReadAfterResume();
+                    break;
+                case nameof(Test_NoDataRace_RuntimeAsync_WriteAfterFirstResume_ReadAfterSecondResume):
+                    Test_NoDataRace_RuntimeAsync_WriteAfterFirstResume_ReadAfterSecondResume();
+                    break;
+                case nameof(Test_NoDataRace_RuntimeAsync_WriteAfterResume_ReadAfterJoin):
+                    Test_NoDataRace_RuntimeAsync_WriteAfterResume_ReadAfterJoin();
+                    break;
+                case nameof(Test_DataRace_RuntimeAsync_ConcurrentResumes_WriteWriteRace):
+                    Test_DataRace_RuntimeAsync_ConcurrentResumes_WriteWriteRace();
+                    break;
+                case nameof(Test_NoDataRace_SemaphoreSlimAsync_RuntimeAsyncAwaiters_ProtectedWriteRead):
+                    Test_NoDataRace_SemaphoreSlimAsync_RuntimeAsyncAwaiters_ProtectedWriteRead();
+                    break;
+                case nameof(Test_NoDataRace_SemaphoreSlimAsync_RuntimeAsyncAwaiters_HighContention_WriteRead):
+                    Test_NoDataRace_SemaphoreSlimAsync_RuntimeAsyncAwaiters_HighContention_WriteRead();
+                    break;
+                case nameof(Test_NoDataRace_SemaphoreSlimAsync_RuntimeAsyncAndSynchronousWaiters_HighContention_WriteRead):
+                    Test_NoDataRace_SemaphoreSlimAsync_RuntimeAsyncAndSynchronousWaiters_HighContention_WriteRead();
+                    break;
+                case nameof(Test_Field_RuntimeAsync_Static_WriteRead):
+                    Test_Field_RuntimeAsync_Static_WriteRead();
+                    break;
+                case nameof(Test_Field_TaskReturningAwaitedByRuntimeAsync_Static_Write):
+                    Test_Field_TaskReturningAwaitedByRuntimeAsync_Static_Write();
+                    break;
+#endif
                 case nameof(Test_NoDataRace_GenericType_Static_DifferentInstantiations_WriteWrite_NoRace):
                     Test_NoDataRace_GenericType_Static_DifferentInstantiations_WriteWrite_NoRace();
                     break;

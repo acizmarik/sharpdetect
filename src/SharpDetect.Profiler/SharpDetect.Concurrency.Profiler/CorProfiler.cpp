@@ -155,8 +155,8 @@ HRESULT STDMETHODCALLTYPE Profiler::CorProfiler::Initialize(IUnknown* pICorProfi
     if (runtimeType == COR_PRF_RUNTIME_TYPE::COR_PRF_DESKTOP_CLR)
         return AbortAttach(".NET Framework is not supported.");
 
-    if (majorVersion < 8 || majorVersion > 10)
-        return AbortAttach("Unsupported .NET SDK. Supported version are only 8, 9 and 10.");
+    if (majorVersion < 8 || majorVersion > 11)
+        return AbortAttach("Unsupported .NET SDK. Supported version are only 8, 9, 10 and 11.");
 
     if (FAILED(InitializeProfilingFeatures()))
         return AbortAttach("Could not initialize requested profiling features.");
@@ -472,7 +472,11 @@ HRESULT Profiler::CorProfiler::PatchMethodBody(const LibProfiler::ModuleDef& mod
     const auto& injectedMethods = patchData.injectedMethods;
     const auto& fieldAccessIntrinsics = patchData.fieldAccessIntrinsics;
 
-    if (SUCCEEDED(LibProfiler::PatchMethodBody(
+    auto claim = moduleDef.GetMethodBodyPatchStates().TryClaim(mdMethodDef);
+    if (!claim)
+        return S_OK;
+
+    if (FAILED(LibProfiler::PatchMethodBody(
         *_corProfilerInfo,
         _client,
         GetCurrentThreadIdCached(),
@@ -486,26 +490,27 @@ HRESULT Profiler::CorProfiler::PatchMethodBody(const LibProfiler::ModuleDef& mod
         _configuration.enableStackTraceCollection,
         _configuration.stackTraceCollectionForFields)))
     {
-        _client.Send(LibIPC::Helpers::CreateMethodBodyRewriteMsg(
-            CreateMetadataMsg(),
-            moduleDef.GetModuleId(),
-            mdMethodDef));
-
-        return S_OK;
+        return E_FAIL;
     }
 
-    return E_FAIL;
+    claim->MarkPatched();
+    _client.Send(LibIPC::Helpers::CreateMethodBodyRewriteMsg(
+        CreateMetadataMsg(),
+        moduleDef.GetModuleId(),
+        mdMethodDef));
+
+    return S_OK;
 }
 
-static BOOL HasIndirects(const Profiler::MethodDescriptor& descriptor)
+static BOOL ReloadsArgumentsOnExit(const Profiler::MethodDescriptor& descriptor)
 {
     auto const indirectIt = std::ranges::find_if(
         descriptor.rewritingDescriptor.arguments,
         [](const Profiler::CapturedArgumentDescriptor& d)
         {
             auto const flags = static_cast<UINT>(d.value.flags);
-            constexpr auto indirect = static_cast<UINT>(Profiler::CapturedValueFlags::IndirectLoad);
-            return (flags & indirect) != 0;
+            constexpr auto reloadOnExit = static_cast<UINT>(Profiler::CapturedValueFlags::ReloadOnExit);
+            return (flags & reloadOnExit) != 0;
         });
 
     return indirectIt != descriptor.rewritingDescriptor.arguments.cend();
@@ -516,7 +521,19 @@ static BOOL PushesArgumentsFrame(const Profiler::MethodDescriptor& descriptor)
     if (descriptor.rewritingDescriptor.arguments.empty())
         return FALSE;
 
-    return descriptor.rewritingDescriptor.returnValue.has_value() || HasIndirects(descriptor);
+    return descriptor.rewritingDescriptor.returnValue.has_value() || ReloadsArgumentsOnExit(descriptor);
+}
+
+static BOOL ReturnsTaskOrValueTask(const Profiler::MethodDescriptor& descriptor)
+{
+    auto const& typeName = descriptor.signatureDescriptor.returnType.typeName;
+    if (!typeName.has_value())
+        return FALSE;
+
+    return *typeName == "System.Threading.Tasks.Task" ||
+           *typeName == "System.Threading.Tasks.Task`1" ||
+           *typeName == "System.Threading.Tasks.ValueTask" ||
+           *typeName == "System.Threading.Tasks.ValueTask`1";
 }
 
 static Profiler::GenericCaptureState CombineGenericCaptureStates(
@@ -683,6 +700,9 @@ Profiler::EltDecision* Profiler::CorProfiler::GetEltDecision(const FunctionID fu
     }
 
     const auto& descriptor = *descriptorPointer.get();
+    if (IsRuntimeAsyncVariant(functionId, moduleId, methodDef, descriptor))
+        return nullptr;
+
     auto const genericCapture = ClassifyGenericValueCapture(functionId, 0, descriptor);
     if (genericCapture == GenericCaptureState::Suppress)
         return nullptr;
@@ -715,7 +735,7 @@ Profiler::EltDecision* Profiler::CorProfiler::GetEltDecision(const FunctionID fu
     decision.exitWithArgsEventId = exitMappings.hasWithArgsEvent ? exitMappings.withArgsEventMapping : originalMethodExitWithArgumentsEvent;
     decision.hasArguments = !descriptor.rewritingDescriptor.arguments.empty();
     decision.hasReturnValue = descriptor.rewritingDescriptor.returnValue.has_value();
-    decision.hasIndirects = HasIndirects(descriptor);
+    decision.reloadsArgumentsOnExit = ReloadsArgumentsOnExit(descriptor);
     decision.emitExitEvent = descriptor.rewritingDescriptor.emitExitEvent;
     decision.pushesArgumentsFrame = decision.emitExitEvent && PushesArgumentsFrame(descriptor);
     decision.genericCapture.store(genericCapture, std::memory_order_relaxed);
@@ -723,6 +743,40 @@ Profiler::EltDecision* Profiler::CorProfiler::GetEltDecision(const FunctionID fu
     auto* stored = &decision;
     _eltDecisionLookup.emplace(functionId, stored);
     return stored;
+}
+
+bool Profiler::CorProfiler::IsRuntimeAsyncVariant(
+    const FunctionID functionId,
+    const ModuleID moduleId,
+    const mdMethodDef methodDef,
+    const MethodDescriptor& descriptor)
+{
+    if (!ReturnsTaskOrValueTask(descriptor))
+        return false;
+
+    FunctionID ordinaryFunctionId = 0;
+    auto hr = _corProfilerInfo->GetFunctionFromToken(moduleId, methodDef, &ordinaryFunctionId);
+    if (hr == CORPROF_E_FUNCTION_IS_PARAMETERIZED)
+    {
+        ClassID classId = 0;
+        ULONG32 typeArgsCount = 0;
+        if (FAILED(_corProfilerInfo->GetFunctionInfo2(functionId, 0, &classId, nullptr, nullptr, 0, &typeArgsCount, nullptr)))
+            return false;
+
+        std::vector<ClassID> typeArgs(typeArgsCount);
+        if (FAILED(_corProfilerInfo->GetFunctionInfo2(
+            functionId, 0, &classId, nullptr, nullptr, typeArgsCount, &typeArgsCount, typeArgs.data())))
+            return false;
+
+        hr = _corProfilerInfo->GetFunctionFromTokenAndTypeArgs(
+            moduleId, methodDef, classId, typeArgsCount, typeArgs.data(), &ordinaryFunctionId);
+    }
+
+    if (FAILED(hr) || ordinaryFunctionId == functionId)
+        return false;
+
+    LOG_F(INFO, "Not hooking runtime async variant of method TOK = %d (Function ID = %" UINT_PTR_FORMAT ").", methodDef, functionId);
+    return true;
 }
 
 bool Profiler::CorProfiler::IsAnalyzedTypeInitializer(const ModuleID moduleId, const mdMethodDef methodDef)
@@ -764,7 +818,7 @@ Profiler::EltDecision* Profiler::CorProfiler::GetTypeInitializerEltDecision(
     decision.exitWithArgsEventId = static_cast<USHORT>(LibIPC::RecordedEventType::MethodExitWithArguments);
     decision.hasArguments = false;
     decision.hasReturnValue = false;
-    decision.hasIndirects = false;
+    decision.reloadsArgumentsOnExit = false;
     decision.pushesArgumentsFrame = false;
     decision.emitExitEvent = true;
     decision.genericCapture.store(GenericCaptureState::Allow, std::memory_order_relaxed);
@@ -959,7 +1013,7 @@ HRESULT Profiler::CorProfiler::LeaveMethod(const FunctionIDOrClientID functionOr
     const auto moduleId = decision->moduleId;
     const auto methodDef = decision->methodDef;
 
-    if (decision->descriptor == nullptr || (!decision->hasReturnValue && !decision->hasIndirects))
+    if (decision->descriptor == nullptr || (!decision->hasReturnValue && !decision->reloadsArgumentsOnExit))
     {
         // Notify about method leave without arguments
         SendMethodExit(moduleId, methodDef, decision->exitEventId);
@@ -968,7 +1022,7 @@ HRESULT Profiler::CorProfiler::LeaveMethod(const FunctionIDOrClientID functionOr
 
     // Retrieve information about arguments
     const auto& descriptor = *decision->descriptor;
-    auto const hasIndirects = decision->hasIndirects;
+    auto const reloadsArgumentsOnExit = decision->reloadsArgumentsOnExit;
     auto const hasReturnValue = decision->hasReturnValue;
     auto const pushesArgumentsFrame = decision->pushesArgumentsFrame;
     auto& scratch = EltScratch;
@@ -997,7 +1051,7 @@ HRESULT Profiler::CorProfiler::LeaveMethod(const FunctionIDOrClientID functionOr
         }
     }
 
-    // Retrieve by-ref arguments data
+    // Retrieve arguments reloaded on exit
     auto& argumentValues = scratch.argumentValues;
     auto& argumentOffsets = scratch.argumentOffsets;
     argumentValues.clear();
@@ -1005,7 +1059,7 @@ HRESULT Profiler::CorProfiler::LeaveMethod(const FunctionIDOrClientID functionOr
     if (pushesArgumentsFrame && !scratch.argsCallStack.empty())
     {
         hr = S_OK;
-        if (hasIndirects)
+        if (reloadsArgumentsOnExit)
         {
             const auto& indirects = scratch.argsCallStack.top();
             if (!indirects.empty())
@@ -1016,8 +1070,8 @@ HRESULT Profiler::CorProfiler::LeaveMethod(const FunctionIDOrClientID functionOr
                     0, [](const INT sum, const CapturedArgumentDescriptor& d)
                     {
                         auto const flags = static_cast<UINT>(d.value.flags);
-                        constexpr auto indirect = static_cast<UINT>(CapturedValueFlags::IndirectLoad);
-                        if ((flags & indirect) == 0)
+                        constexpr auto reloadOnExit = static_cast<UINT>(CapturedValueFlags::ReloadOnExit);
+                        if ((flags & reloadOnExit) == 0)
                             return sum;
 
                         return sum + d.value.size;
@@ -1025,7 +1079,7 @@ HRESULT Profiler::CorProfiler::LeaveMethod(const FunctionIDOrClientID functionOr
                 auto const argumentOffsetsLength = indirects.size() * sizeof(UINT);
                 argumentValues.resize(argumentValuesLength);
                 argumentOffsets.resize(argumentOffsetsLength);
-                hr = _argumentCapture.GetByRefArguments(
+                hr = _argumentCapture.GetArgumentsReloadedOnExit(
                     descriptor,
                     indirects,
                     std::span(argumentValues.data(), argumentValues.size()),
@@ -1036,7 +1090,7 @@ HRESULT Profiler::CorProfiler::LeaveMethod(const FunctionIDOrClientID functionOr
         scratch.argsCallStack.pop();
         if (FAILED(hr))
         {
-            LOG_F(ERROR, "Could not parse by-ref arguments data for method %d. Error: 0x%x.", methodDef, hr);
+            LOG_F(ERROR, "Could not parse arguments reloaded on exit for method %d. Error: 0x%x.", methodDef, hr);
             return E_FAIL;
         }
     }

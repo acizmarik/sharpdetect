@@ -21,7 +21,7 @@ public static class MonitorMethodDescriptors
         Monitor("Enter", Sig.Object, Sig.ByRef(Sig.Boolean))
             .OnRuntime(RuntimeVersions.Net8To9)
             .WithManagedWrapper()
-            .CaptureParameter(1, Capture.ByRefBoolean)
+            .CaptureParameter(1, Capture.OutBoolean)
             .OnEnter(RecordedEventType.LockAcquire)
             .OnExit(RecordedEventType.LockAcquireResult)
             .Build(),
@@ -30,7 +30,7 @@ public static class MonitorMethodDescriptors
         Monitor("ReliableEnterTimeout", Sig.Object, Sig.Int32, Sig.ByRef(Sig.Boolean))
             .OnRuntime(RuntimeVersions.Net8To9)
             .WithManagedWrapper()
-            .CaptureParameter(2, Capture.ByRefBoolean)
+            .CaptureParameter(2, Capture.OutBoolean)
             .OnEnter(RecordedEventType.LockTryAcquire)
             .OnExit(RecordedEventType.LockAcquireResult)
             .Build(),
@@ -40,27 +40,27 @@ public static class MonitorMethodDescriptors
             .OnEnter(RecordedEventType.LockRelease)
             .Build(),
 
-        // .NET 10: common public API
+        // .NET 10-11: common public API
         Monitor("Enter", Sig.Object)
-            .OnRuntime(RuntimeVersions.Net10)
+            .OnRuntime(RuntimeVersions.Net10To11)
             .OnEnter(RecordedEventType.LockAcquire)
             .OnExit(RecordedEventType.LockAcquireResult)
             .Build(),
         Monitor("Enter", Sig.Object, Sig.ByRef(Sig.Boolean))
             .OnRuntime(RuntimeVersions.Net10)
-            .CaptureParameter(1, Capture.ByRefBoolean)
+            .CaptureParameter(1, Capture.OutBoolean)
             .OnEnter(RecordedEventType.LockAcquire)
             .OnExit(RecordedEventType.LockAcquireResult)
             .Build(),
         Monitor("TryEnter", Sig.Object)
-            .OnRuntime(RuntimeVersions.Net10)
+            .OnRuntime(RuntimeVersions.Net10To11)
             .Returns(Sig.Boolean)
             .CaptureReturnValue(Capture.Boolean)
             .OnEnter(RecordedEventType.LockTryAcquire)
             .OnExit(RecordedEventType.LockAcquireResult)
             .Build(),
         Monitor("TryEnter", Sig.Object, Sig.Int32)
-            .OnRuntime(RuntimeVersions.Net10)
+            .OnRuntime(RuntimeVersions.Net10To11)
             .Returns(Sig.Boolean)
             .CaptureReturnValue(Capture.Boolean)
             .OnEnter(RecordedEventType.LockTryAcquire)
@@ -68,23 +68,35 @@ public static class MonitorMethodDescriptors
             .Build(),
         Monitor("TryEnter", Sig.Object, Sig.ByRef(Sig.Boolean))
             .OnRuntime(RuntimeVersions.Net10)
-            .CaptureParameter(1, Capture.ByRefBoolean)
+            .CaptureParameter(1, Capture.OutBoolean)
             .OnEnter(RecordedEventType.LockTryAcquire)
             .OnExit(RecordedEventType.LockAcquireResult)
             .Build(),
         Monitor("TryEnter", Sig.Object, Sig.Int32, Sig.ByRef(Sig.Boolean))
             .OnRuntime(RuntimeVersions.Net10)
-            .CaptureParameter(2, Capture.ByRefBoolean)
+            .CaptureParameter(2, Capture.OutBoolean)
             .OnEnter(RecordedEventType.LockTryAcquire)
             .OnExit(RecordedEventType.LockAcquireResult)
             .Build(),
         Monitor("Exit", Sig.Object)
-            .OnRuntime(RuntimeVersions.Net10)
+            .OnRuntime(RuntimeVersions.Net10To11)
             .OnEnter(RecordedEventType.LockRelease)
             .Build(),
         Monitor("ExitIfLockTaken", Sig.Object, Sig.ByRef(Sig.Boolean))
             .OnRuntime(RuntimeVersions.Net10)
-            .CaptureParameter(1, Capture.ByRefBoolean)
+            .CaptureParameter(1, Capture.DereferencedBoolean)
+            .OnEnter(RecordedEventType.LockRelease)
+            .Build(),
+
+        Monitor("SynchronizedMethodEnter", Sig.Object, Sig.ByRef(Sig.Boolean))
+            .OnRuntime(RuntimeVersions.Net11)
+            .CaptureParameter(1, Capture.OutBoolean)
+            .OnEnter(RecordedEventType.LockAcquire)
+            .OnExit(RecordedEventType.LockAcquireResult)
+            .Build(),
+        Monitor("SynchronizedMethodExit", Sig.Object, Sig.ByRef(Sig.Boolean))
+            .OnRuntime(RuntimeVersions.Net11)
+            .CaptureParameter(1, Capture.DereferencedBoolean)
             .OnEnter(RecordedEventType.LockRelease)
             .Build(),
 
