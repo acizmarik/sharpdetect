@@ -14,7 +14,7 @@ Two accesses to the same field race when at least one of them is a write and not
 - **Type initialization**: accesses to static fields are ordered after the type's static constructor
 
 The analysis covers direct reads and writes of static and instance fields.
-Fields accessed through `volatile`, `Volatile` or `Interlocked` never race with each other, but they do race with unordered plain writes of the same field.
+Fields accessed through `volatile`, `Volatile`, `Thread.VolatileRead` / `VolatileWrite` or `Interlocked` never race with each other, but they do race with unordered plain writes of the same field.
 
 ## Deadlock Detection
 

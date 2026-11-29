@@ -349,6 +349,48 @@ public class FieldAccessTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task ThreadVolatileCallStaticField_Read(string sdk)
+        => FieldAccess(
+            "Test_Field_ThreadVolatileCall_ValueType_Static_Read",
+            sdk,
+            RecordedEventType.StaticFieldRead,
+            FieldAccessKind.Volatile);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task ThreadVolatileCallStaticField_Write(string sdk)
+        => VolatileWrite("Test_Field_ThreadVolatileCall_ValueType_Static_Write", sdk, RecordedEventType.StaticFieldWrite);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task ThreadVolatileCallInstanceField_Read(string sdk)
+        => FieldAccess(
+            "Test_Field_ThreadVolatileCall_ValueType_Instance_Read",
+            sdk,
+            RecordedEventType.InstanceFieldRead,
+            FieldAccessKind.Volatile);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task ThreadVolatileCallInstanceField_Write(string sdk)
+        => VolatileWrite("Test_Field_ThreadVolatileCall_ValueType_Instance_Write", sdk, RecordedEventType.InstanceFieldWrite);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task ThreadVolatileCallStaticField_ReferenceType_Read(string sdk)
+        => FieldAccess(
+            "Test_Field_ThreadVolatileCall_ReferenceType_Static_Read",
+            sdk,
+            RecordedEventType.StaticFieldRead,
+            FieldAccessKind.Volatile);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task ThreadVolatileCallStaticField_ReferenceType_Write(string sdk)
+        => VolatileWrite("Test_Field_ThreadVolatileCall_ReferenceType_Static_Write", sdk, RecordedEventType.StaticFieldWrite);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
     public Task AtomicInstanceField_Increment(string sdk)
         => FieldAccessSequence(
             "Test_Field_Atomic_ValueType_Instance_Increment",

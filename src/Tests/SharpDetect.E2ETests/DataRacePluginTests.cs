@@ -435,6 +435,16 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ThreadVolatileFlag_PublishThenRead(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ThreadVolatileFlag_PublishThenRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_ThreadVolatileFlag_PlainWriteBeforeVolatileRead(string sdk, string plugin)
+        => AssertDetectsDataRaceOnAtomicCounter("Test_DataRace_ThreadVolatileFlag_PlainWriteBeforeVolatileRead", sdk, plugin, "AtomicRead");
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public Task NoDataRace_InterlockedCounter_PlainReadAfterAtomicIncrement_ByDefault(string sdk, string plugin)
         => AssertDoesNotDetectDataRace("Test_InterlockedCounter_PlainReadAfterAtomicIncrement", sdk, plugin);
 
