@@ -63,6 +63,7 @@ public sealed class AnalysisServiceProviderBuilder(RunCommandArgs arguments)
         {
             RawJsonConfiguration = arguments.Analysis.Configuration
         });
+        _services.AddSingleton(new SuppressionsConfiguration());
         _services.AddLogging(builder => _configureLogger?.Invoke(builder));
         _services.AddSharpDetectLoaderServices();
         _services.AddSharpDetectMetadataServices();

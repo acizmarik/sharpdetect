@@ -1,10 +1,12 @@
 // Copyright 2026 Andrej Čižmárik and Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using dnlib.DotNet;
 using Microsoft.Extensions.Logging;
 using SharpDetect.Core.Metadata;
 using SharpDetect.Core.Reporting.Formatters;
 using SharpDetect.Core.Reporting.Model;
+using ILogger = Microsoft.Extensions.Logging.ILogger;
 
 namespace SharpDetect.Plugins.DataRace.Common;
 
@@ -61,8 +63,11 @@ public static class DataRaceLogger
     }
     
     public static string GetFieldDisplayName(FieldId fieldId)
+        => GetFieldDisplayName(fieldId.FieldDef);
+
+    public static string GetFieldDisplayName(FieldDef fieldDef)
     {
-        return $"{fieldId.FieldDef.DeclaringType.FullName}.{fieldId.FieldDef.Name}";
+        return $"{fieldDef.DeclaringType.FullName}.{fieldDef.Name}";
     }
 
     public static string GetThreadDisplayName(AccessInfo access)

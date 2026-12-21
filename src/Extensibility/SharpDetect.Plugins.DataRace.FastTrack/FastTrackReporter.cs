@@ -10,7 +10,7 @@ namespace SharpDetect.Plugins.DataRace.FastTrack;
 public partial class FastTrackPlugin
 {
     private DataRaceReportingHelper ReportingHelper =>
-        field ??= new FastTrackReportingHelper(Reporter, MetadataContext, SymbolResolver, ReportCategory, _detectedRaces, _detector);
+        field ??= new FastTrackReportingHelper(Reporter, MetadataContext, SymbolResolver, ReportCategory, _detectedRaces, _suppressor, _detector);
 
     public Summary CreateDiagnostics() => ReportingHelper.CreateDiagnostics();
 
@@ -19,6 +19,7 @@ public partial class FastTrackPlugin
 
     private sealed class FastTrackReportingHelper : DataRaceReportingHelper
     {
+        private readonly DataRaceSuppressor _suppressor;
         private readonly FastTrackDetector _detector;
 
         public FastTrackReportingHelper(
@@ -27,9 +28,11 @@ public partial class FastTrackPlugin
             Core.Metadata.ISymbolResolver symbolResolver,
             string reportCategory,
             List<DataRaceInfo> detectedRaces,
+            DataRaceSuppressor suppressor,
             FastTrackDetector detector)
-            : base(reporter, metadataContext, symbolResolver, reportCategory, detectedRaces)
+            : base(reporter, metadataContext, symbolResolver, reportCategory, detectedRaces, suppressor)
         {
+            _suppressor = suppressor;
             _detector = detector;
         }
 
@@ -41,6 +44,8 @@ public partial class FastTrackPlugin
             reporter.AddCollectionProperty("Data Races", raceCount.ToString());
             reporter.AddCollectionProperty("Racy Fields", fieldCount.ToString());
             reporter.AddCollectionProperty("Raw Race Occurrences", RaceOccurrenceCount.ToString());
+            reporter.AddCollectionProperty("Suppressed Data Races", _suppressor.RaceCount.ToString());
+            reporter.AddCollectionProperty("Suppressed Race Occurrences", _suppressor.OccurrenceCount.ToString());
         }
 
         protected override string GetViolationTitle(int raceCount, int fieldCount)  
