@@ -2987,16 +2987,19 @@ namespace SharpDetect.E2ETests.Subject
         {
             // Initial permits carry no happens-before, so the semaphore does not order the accesses
             var sem = new SemaphoreSlim(int.MaxValue, int.MaxValue);
+            using var bothAcquired = new Barrier(participantCount: 2);
             RunConcurrently(
                 () =>
                 {
                     sem.Wait();
+                    bothAcquired.SignalAndWait(WaitTimeout);
                     DataRace.Test_DataRace_ValueType_Static = 42;
                     sem.Release();
                 },
                 () =>
                 {
                     sem.Wait();
+                    bothAcquired.SignalAndWait(WaitTimeout);
                     _ = DataRace.Test_DataRace_ValueType_Static;
                     sem.Release();
                 });
