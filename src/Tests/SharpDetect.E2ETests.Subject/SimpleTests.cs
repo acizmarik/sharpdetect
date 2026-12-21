@@ -2341,9 +2341,12 @@ namespace SharpDetect.E2ETests.Subject
         }
         public static void Test_AsyncMethodBuilder_SuspendResume1()
         {
-            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var gate = new TaskCompletionSource<bool>();
             var task = SuspendOnceAsync(gate.Task);
-            gate.SetResult(true);
+
+            var resumingThread = new Thread(() => gate.SetResult(true));
+            resumingThread.Start();
+            resumingThread.Join();
             task.Wait();
         }
 
