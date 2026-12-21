@@ -26,7 +26,10 @@ internal sealed class RunCommandHandler : IDisposable
     private readonly string _rawConfigurationJson;
     private bool _disposed;
 
-    public RunCommandHandler(string configurationFilePath, OutputOptions? outputOverrides = null)
+    public RunCommandHandler(
+        string configurationFilePath,
+        OutputOptions? outputOverrides = null,
+        IReadOnlyList<string>? additionalSuppressionFiles = null)
     {
         try
         {
@@ -34,6 +37,8 @@ internal sealed class RunCommandHandler : IDisposable
             var arguments = CommandDeserializer.DeserializeCommandArguments<RunCommandArgs>(_rawConfigurationJson);
             var configurationDirectory = Path.GetDirectoryName(Path.GetFullPath(configurationFilePath))!;
             arguments = ConfigurationPathResolver.Resolve(arguments, configurationDirectory);
+            if (additionalSuppressionFiles is { Count: > 0 })
+                arguments = arguments with { Analysis = arguments.Analysis.AddSuppressionFiles(additionalSuppressionFiles.Select(Path.GetFullPath)) };
             _arguments = (outputOverrides ?? OutputOptions.Default).MapReportPath(Path.GetFullPath).ApplyTo(arguments);
             _serviceProvider = Initialize(_arguments);
         }

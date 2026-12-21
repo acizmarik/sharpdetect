@@ -16,6 +16,7 @@ internal sealed record AnalysisOptions(
     bool InstrumentSystemLibraries = false,
     bool CollectStackTraces = true,
     int? StackTraceDepth = null,
+    string[]? SuppressionFiles = null,
     ImmutableArray<string> TargetArguments = default,
     OutputOptions? Output = null)
 {

@@ -25,10 +25,19 @@ public class OutputOptionsTests
                 "RenderReport": true,
                 "LogLevel": "Debug",
                 "ReportsFolder": "/configured",
-                "ReportFileName": "configured.html"
+                "ReportFileName": "configured.html",
+                "SuppressionFiles": [ "/configured/suppressions.json" ]
               }
             }
             """);
+
+    [Fact]
+    public void ApplyTo_KeepsSuppressionFiles()
+    {
+        var arguments = new OutputOptions(NoReport: true).ApplyTo(CreateConfiguration());
+
+        Assert.Equal(["/configured/suppressions.json"], arguments.Analysis.SuppressionFiles!);
+    }
 
     [Theory]
     [InlineData(Verbosity.Quiet, LogLevel.Error, ProfilerLogLevel.Error)]

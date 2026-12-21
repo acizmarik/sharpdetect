@@ -8,7 +8,7 @@ namespace SharpDetect.Worker.Commands;
 
 public static class CommandDeserializer
 {
-    private static readonly JsonSerializerOptions JsonSerializerOptions = new JsonSerializerOptions()
+    internal static readonly JsonSerializerOptions JsonSerializerOptions = new JsonSerializerOptions()
     {
         Converters = { new DescriptiveEnumConverterFactory() },
         PropertyNamingPolicy = null,
@@ -33,7 +33,7 @@ public static class CommandDeserializer
         }
     }
 
-    private static string Describe(JsonException exception)
+    internal static string Describe(JsonException exception)
     {
         var message = exception.Message;
 

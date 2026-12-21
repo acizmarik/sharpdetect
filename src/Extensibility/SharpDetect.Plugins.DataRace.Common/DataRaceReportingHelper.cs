@@ -44,6 +44,9 @@ public abstract class DataRaceReportingHelper
     {
         var (raceCount, fieldCount) = PrepareViolationDiagnostics();
         AddStatisticsToReport(_reporter, raceCount, fieldCount);
+        foreach (var suppression in _suppressor.GetUsages())
+            _reporter.AddSuppression(suppression);
+
         return _reporter.Build();
     }
 

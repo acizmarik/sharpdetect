@@ -171,6 +171,12 @@ public static class CommandArgumentsValidator
             errors.Add($"Could not find temporary files folder: \"{temporaryFilesFolder}\".");
         }
 
+        foreach (var suppressionFile in configArgs.SuppressionFiles ?? [])
+        {
+            if (!File.Exists(suppressionFile))
+                errors.Add($"Could not find suppression file: \"{suppressionFile}\".");
+        }
+
         if (configArgs.RenderReport && configArgs.ReportsFolder is { Length: > 0 } reportsFolder)
         {
             try

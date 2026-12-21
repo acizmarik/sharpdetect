@@ -70,6 +70,16 @@ sharpdetect run \
 
 Stack-trace collection adds overhead. Pass `--no-stack-traces` to report only the frame at the point of each access, or restrict collection to specific fields with `StackTraceCollectionForFields` in a [configuration file](running-analysis-with-configuration-file.md#data-race-plugin-options).
 
+## Suppressing Known Issues
+
+Pass `--suppressions <file>` to leave out races that are known and accepted. See [Suppressing Known Issues](suppressing-known-issues.md).
+
+```bash
+sharpdetect run \
+  --target "bin/Debug/net10.0/MyApp.dll" \
+  --suppressions suppressions.json
+```
+
 ## Console Output
 
 SharpDetect writes its own output to **standard error**, so the target's standard output stays clean (`sharpdetect run ... > app.out` captures only the target).

@@ -1,0 +1,24 @@
+<div class="table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Suppression</th>
+                <th>Justification</th>
+                <th>Races</th>
+                <th>Occurrences</th>
+                <th>Fields</th>
+            </tr>
+        </thead>
+        <tbody>
+        {{#suppressions}}
+            <tr>
+                <td class="text-mono text-sm">{{suppression}}</td>
+                <td>{{#if justification}}{{justification}}{{else}}<em>Not provided</em>{{/if}}</td>
+                <td class="text-mono">{{raceCount}}</td>
+                <td class="text-mono">{{occurrenceCount}}</td>
+                <td class="text-mono text-sm">{{#if fields}}{{#each fields}}<div>{{this}}</div>{{/each}}{{else}}<em>Matched nothing in this run</em>{{/if}}</td>
+            </tr>
+        {{/suppressions}}
+        </tbody>
+    </table>
+</div>

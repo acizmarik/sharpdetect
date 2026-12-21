@@ -4,6 +4,7 @@
 using CliFx.Infrastructure;
 using SharpDetect.Cli.Commands;
 using SharpDetect.Cli.Handlers;
+using SharpDetect.Worker.Commands;
 using SharpDetect.Worker.Commands.Run;
 using Xunit;
 
@@ -180,6 +181,24 @@ public class SharpDetectInitCommandHandlerTests
         Assert.Contains("\"SkipInstrumentationForAssemblies\": []", actualTemplate);
         Assert.DoesNotContain("\"System.\"", actualTemplate);
         Assert.DoesNotContain("\"Microsoft.\"", actualTemplate);
+    }
+
+    [Fact]
+    public void Init_Suppressions_AreRelativeToTheConfigurationFile()
+    {
+        var currentDirectory = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "sharpdetect-init"));
+        var actualTemplate =
+            new InitCommandHandler(
+                outputFile: "config/TestConfig.json",
+                new AnalysisOptions(
+                    PluginNameOrTypeFullName: "FastTrack",
+                    TargetPath: "TestTarget.dll",
+                    SuppressionFiles: ["suppressions.json"]),
+                currentDirectory)
+            .CreateTemplateConfigurationJson();
+
+        var arguments = CommandDeserializer.DeserializeCommandArguments<RunCommandArgs>(actualTemplate);
+        Assert.Equal(["../suppressions.json"], arguments.Analysis.SuppressionFiles!);
     }
 
     [Fact]

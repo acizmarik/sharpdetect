@@ -44,7 +44,8 @@ public class ConfigurationPathResolverTests
                 "Path": "plugins/Plugins.dll",
                 "ReportsFolder": "reports",
                 "TemporaryFilesFolder": "tmp",
-                "ReportFileName": "report.html"
+                "ReportFileName": "report.html",
+                "SuppressionFiles": [ "suppressions.json", "../shared.json" ]
               }
             }
             """);
@@ -63,6 +64,9 @@ public class ConfigurationPathResolverTests
         Assert.Equal(Expected("reports"), resolved.Analysis.ReportsFolder!.Replace(Path.DirectorySeparatorChar, '/'));
         Assert.Equal(Expected("tmp"), resolved.Analysis.TemporaryFilesFolder!.Replace(Path.DirectorySeparatorChar, '/'));
         Assert.Equal("report.html", resolved.Analysis.ReportFileName);
+        Assert.Equal(
+            [Expected("suppressions.json"), Expected("..", "shared.json")],
+            resolved.Analysis.SuppressionFiles!.Select(path => path.Replace(Path.DirectorySeparatorChar, '/')));
     }
 
     [Fact]

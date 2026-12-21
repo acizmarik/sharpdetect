@@ -110,6 +110,14 @@ internal sealed partial class HtmlReportRenderer : IReportSummaryRenderer
                 processId = moduleInfo.ProcessId.ToString()
             }),
             reports = allReports,
+            suppressions = summary.GetSuppressions().Select(suppression => new
+            {
+                suppression = suppression.Suppression,
+                justification = suppression.Justification,
+                raceCount = suppression.RaceCount.ToString(),
+                occurrenceCount = suppression.OccurrenceCount.ToString(),
+                fields = suppression.Fields.ToArray()
+            }).ToArray(),
             configurationJson
         };
     }

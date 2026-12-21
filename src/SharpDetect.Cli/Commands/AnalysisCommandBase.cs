@@ -35,6 +35,9 @@ public abstract partial class AnalysisCommandBase(PassThroughArguments passThrou
     [CommandOption("stack-trace-depth", Description = "Maximum number of frames per collected stack trace. Default: 5.")]
     public int? StackTraceDepth { get; set; }
 
+    [CommandOption("suppressions", Description = "Files with rules for known issues that should not be reported")]
+    public IReadOnlyList<string> SuppressionFiles { get; set; } = [];
+
     [CommandOption("verbosity", 'v', Description = "Console output detail. Default: Normal.")]
     public Verbosity? Verbosity { get; set; }
 
@@ -96,6 +99,7 @@ public abstract partial class AnalysisCommandBase(PassThroughArguments passThrou
             InstrumentSystemLibraries: InstrumentSystemLibraries,
             CollectStackTraces: !NoStackTraces,
             StackTraceDepth: StackTraceDepth,
+            SuppressionFiles: [.. SuppressionFiles],
             TargetArguments: passThroughArguments.Arguments,
             Output: ToOutputOptions());
     }

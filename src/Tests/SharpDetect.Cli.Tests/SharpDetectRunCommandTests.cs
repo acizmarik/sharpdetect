@@ -81,6 +81,26 @@ public class SharpDetectRunCommandTests
     }
 
     [Fact]
+    public void Validate_ConfigFileWithSuppressions_DoesNotThrow()
+    {
+        var configurationFile = Path.GetTempFileName();
+        try
+        {
+            var command = new RunCommand(PassThroughArguments.None)
+            {
+                ConfigurationFile = configurationFile,
+                SuppressionFiles = ["suppressions.json"]
+            };
+
+            Assert.Null(Record.Exception(command.ValidateOptions));
+        }
+        finally
+        {
+            File.Delete(configurationFile);
+        }
+    }
+
+    [Fact]
     public void Validate_NeitherConfigFileNorInlineOptions_ThrowsConfigurationError()
     {
         var command = new RunCommand(PassThroughArguments.None);
