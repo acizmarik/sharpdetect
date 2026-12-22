@@ -14,6 +14,9 @@ public static class WellKnownModules
         "Microsoft.",
         "xunit.",
         "nunit.",
+        "NUnit3.",
+        "MSTest.",
+        "MSTestAdapter.",
         "TUnit."
     ];
     

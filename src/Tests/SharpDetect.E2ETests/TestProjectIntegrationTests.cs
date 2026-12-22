@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using SharpDetect.E2ETests.Utils;
+using SharpDetect.Plugins.DataRace.Common;
 using SharpDetect.Worker;
 using SharpDetect.Worker.Commands.Run;
 using Xunit;
@@ -21,7 +22,7 @@ public class TestProjectIntegrationTests(ITestOutputHelper testOutput)
     private const string VsTestRelativePath =
         "../../../../../Samples/SimpleDataRaceTestsVSTest/bin/%BUILD_CONFIGURATION%/%SDK%/SimpleDataRaceTestsVSTest.dll";
 
-    private static readonly string[] SkipSystemAssemblies = [ "System.", "Microsoft.", "TUnit.", "xunit.", "Newtonsoft." ];
+    private static readonly string[] SkipSystemAssemblies = [ .. WellKnownModules.SystemAndTestFrameworksModulePrefixes, "Newtonsoft." ];
 
     [Fact]
     public Task Mtp_RaceFact_Detects_Race()

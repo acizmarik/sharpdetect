@@ -87,6 +87,9 @@ public class SharpDetectInitCommandHandlerTests
                     "Microsoft.",
                     "xunit.",
                     "nunit.",
+                    "NUnit3.",
+                    "MSTest.",
+                    "MSTestAdapter.",
                     "TUnit."
                   ]
                 },
