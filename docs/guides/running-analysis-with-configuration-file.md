@@ -4,6 +4,7 @@ Command `sharpdetect run` accepts a configuration file as its positional argumen
 This is useful once you need options that don't have a dedicated CLI flag (working directory, extra environment variables, custom report locations, plugin-specific configuration, ...).
 
 A configuration file and inline analysis options (`--plugin`, `--target`, `--test`, `--instrument-system-libraries`, `--no-stack-traces`, `--stack-trace-depth`) are mutually exclusive — you can't pass both.
+Files passed with `--suppressions` are added to the `SuppressionFiles` of the configuration file.
 
 ## Generating a Configuration File
 
@@ -42,7 +43,7 @@ This produces `AnalysisDescriptor.json` with following content:
 }
 ```
 
-Command `init` accepts the same analysis options as command `run` (`--plugin`, `--test`, `--runner`, `--filter`, `--instrument-system-libraries`, `--no-stack-traces`, `--stack-trace-depth`, `-v|--verbosity`, `--report`, `--no-report`).
+Command `init` accepts the same analysis options as command `run` (`--plugin`, `--test`, `--runner`, `--filter`, `--instrument-system-libraries`, `--no-stack-traces`, `--stack-trace-depth`, `--suppressions`, `-v|--verbosity`, `--report`, `--no-report`).
 Edit the generated file as required, then run it:
 
 ```bash
@@ -112,6 +113,9 @@ sharpdetect run AnalysisDescriptor.json
   - Defaults to `SharpDetect_Report_<local date>_<local time with milliseconds>.html`
 - `TemporaryFilesFolder`
   - Path where temporary files are stored
+- `SuppressionFiles`
+  - Array of paths to files with rules for known issues
+  - See [Suppressing Known Issues](suppressing-known-issues.md)
 
 #### Data Race Plugin Options
 

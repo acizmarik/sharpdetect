@@ -214,9 +214,105 @@ public class CommandLineTests : IDisposable
         Assert.Null(result.ReportPath);
     }
 
-    private string WriteConfiguration(string json)
+    [Fact]
+    public async Task Suppressions_MatchingRule_HidesTheRace()
     {
-        var path = Path.Combine(_directory.FullName, "sharpdetect.json");
+        // Arrange
+        var reportPath = Path.Combine(_directory.FullName, "race.html");
+        var suppressionFile = WriteFile(
+            "suppressions.json",
+            """
+            {
+              "DataRace": [
+                { "Field": "*.Test_DataRace_ReferenceType_Static", "Justification": "Known <race>" },
+                { "Field": "*.Test_DataRace_ReferenceType" }
+              ]
+            }
+            """);
+
+        // Act
+        var result = await CliRunner.RunAsync(
+            ["run", "-t", CliRunner.GetSubjectPath(Sdk), "--suppressions", suppressionFile, "--report", reportPath, "--", "Test_DataRace_ReferenceType_Static_ReadWriteRace"],
+            _testOutput);
+
+        // Assert
+        Assert.Equal(0, result.ExitCode);
+        Assert.Matches(@"(?m)^FastTrack: No data races detected \(\d+ suppressed\)\r?$", result.Error);
+        var report = await File.ReadAllTextAsync(reportPath);
+        Assert.Contains("Every detected data race matches a suppression.", report);
+        Assert.DoesNotContain("appear properly synchronized", report);
+        Assert.Contains("Known &lt;race&gt;", report);
+        Assert.Contains("Matched nothing in this run", report);
+    }
+
+    [Fact]
+    public async Task Suppressions_OtherField_KeepsTheRace()
+    {
+        // Arrange
+        var suppressionFile = WriteFile(
+            "suppressions.json",
+            """{ "DataRace": [ { "Field": "*.Test_DataRace_ReferenceType" } ] }""");
+
+        // Act
+        var result = await CliRunner.RunAsync(
+            ["run", "-t", CliRunner.GetSubjectPath(Sdk), "--suppressions", suppressionFile, "--no-report", "--", "Test_DataRace_ReferenceType_Static_ReadWriteRace"],
+            _testOutput);
+
+        // Assert
+        Assert.Equal(5, result.ExitCode);
+        Assert.Matches(@"(?m)^FastTrack: \d+ data races? in 1 field\r?$", result.Error);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Suppressions_ConfigurationFileAndOption_AreCombined(bool matchingRuleInConfigurationFile)
+    {
+        // Arrange
+        const string matchingRule = """{ "DataRace": [ { "Field": "*.Test_DataRace_ReferenceType_Static" } ] }""";
+        const string otherRule = """{ "DataRace": [ { "Field": "Other.Field" } ] }""";
+        WriteFile("configured.json", matchingRuleInConfigurationFile ? matchingRule : otherRule);
+        var additionalFile = WriteFile("additional.json", matchingRuleInConfigurationFile ? otherRule : matchingRule);
+        var configurationFile = WriteConfiguration(
+            $$"""
+            {
+              "Target": {
+                "Path": "{{CliRunner.GetSubjectPath(Sdk).Replace('\\', '/')}}",
+                "Args": [ "Test_DataRace_ReferenceType_Static_ReadWriteRace" ]
+              },
+              "Analysis": { "PluginName": "FastTrack", "SuppressionFiles": [ "configured.json" ] }
+            }
+            """);
+
+        // Act
+        var result = await CliRunner.RunAsync(["run", configurationFile, "--suppressions", additionalFile], _testOutput);
+
+        // Assert
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("suppressed)", result.Error);
+    }
+
+    [Fact]
+    public async Task Suppressions_InvalidFile_IsAConfigurationError()
+    {
+        // Arrange
+        var suppressionFile = WriteFile("suppressions.json", """{ "DataRace": [ { "Justification": "Known" } ] }""");
+
+        // Act
+        var result = await CliRunner.RunAsync(
+            ["run", "-t", CliRunner.GetSubjectPath(Sdk), "--suppressions", suppressionFile, "--no-report"],
+            _testOutput);
+
+        // Assert
+        Assert.Equal(3, result.ExitCode);
+        Assert.Contains(suppressionFile, result.Error);
+    }
+
+    private string WriteConfiguration(string json) => WriteFile("sharpdetect.json", json);
+
+    private string WriteFile(string name, string json)
+    {
+        var path = Path.Combine(_directory.FullName, name);
         File.WriteAllText(path, json);
         return path;
     }

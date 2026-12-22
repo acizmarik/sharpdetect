@@ -97,7 +97,8 @@ internal static class TestContextFactory
                 args.Analysis.LogLevel,
                 args.Analysis.TemporaryFilesFolder,
                 args.Analysis.ReportsFolder,
-                args.Analysis.ReportFileName)
+                args.Analysis.ReportFileName,
+                suppressionFiles: args.Analysis.SuppressionFiles)
         };
         
         var pluginType = Type.GetType(args.Analysis.PluginFullTypeName!)

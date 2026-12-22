@@ -13,6 +13,7 @@ namespace SharpDetect.Core.Plugins
         private readonly List<(string, string)> _collectionProperties;
         private readonly List<ModuleInfo> _modules;
         private readonly List<Report> _reports;
+        private readonly List<SuppressionUsage> _suppressions;
         private readonly List<(uint Pid, RuntimeInfo RuntimeInfo)> _runtimeInfos;
         private ulong _injectedTypesCount;
         private ulong _injectedMethodsCount;
@@ -32,12 +33,19 @@ namespace SharpDetect.Core.Plugins
             _collectionProperties = [];
             _modules = [];
             _reports = [];
+            _suppressions = [];
             _runtimeInfos = [];
         }
 
         public SummaryBuilder AddReport(Report report)
         {
             _reports.Add(report);
+            return this;
+        }
+
+        public SummaryBuilder AddSuppression(SuppressionUsage suppression)
+        {
+            _suppressions.Add(suppression);
             return this;
         }
 
@@ -157,7 +165,8 @@ namespace SharpDetect.Core.Plugins
                 runtimeProps: _runtimeProperties,
                 collectionProps: _collectionProperties,
                 modules: _modules,
-                reports: _reports);
+                reports: _reports,
+                suppressions: _suppressions);
         }
 
         private static EnvironmentInfo CaptureEnvironmentInfo()

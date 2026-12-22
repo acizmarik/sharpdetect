@@ -44,7 +44,8 @@ internal sealed record OutputOptions(Verbosity? Verbosity = null, string? Report
                 temporaryFilesFolder: analysis.TemporaryFilesFolder,
                 reportsFolder: reportsFolder,
                 reportFileName: reportFileName,
-                sessionId: analysis.SessionId)
+                sessionId: analysis.SessionId,
+                suppressionFiles: analysis.SuppressionFiles)
         };
     }
     

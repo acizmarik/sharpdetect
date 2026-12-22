@@ -22,6 +22,7 @@ public sealed class TestFastTrackPlugin : FastTrackPlugin, ITestPlugin
         IArgumentsParser argumentsParser,
         IProfilerCommandSenderProvider profilerCommandSenderProvider,
         PathsConfiguration pathsConfiguration,
+        SuppressionsConfiguration suppressionsConfiguration,
         TimeProvider timeProvider,
         ILogger<FastTrackPlugin> logger)
         : base(
@@ -32,6 +33,7 @@ public sealed class TestFastTrackPlugin : FastTrackPlugin, ITestPlugin
             argumentsParser,
             profilerCommandSenderProvider,
             pathsConfiguration,
+            suppressionsConfiguration,
             timeProvider,
             logger)
     {

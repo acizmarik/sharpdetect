@@ -95,6 +95,7 @@ More details for running and configuring analysis is described in `docs` folder.
 - [Running analysis against regular .NET assembly](https://github.com/acizmarik/sharpdetect/blob/main/docs/guides/running-analysis-against-executables.md)
 - [Running analysis against .NET test assembly](https://github.com/acizmarik/sharpdetect/blob/main/docs/guides/running-analysis-against-tests.md)
 - [Advanced analysis configuration](https://github.com/acizmarik/sharpdetect/blob/main/docs/guides/running-analysis-with-configuration-file.md)
+- [Suppressing known issues](https://github.com/acizmarik/sharpdetect/blob/main/docs/guides/suppressing-known-issues.md)
 - [Supported synchronization primitives](https://github.com/acizmarik/sharpdetect/blob/main/docs/guides/supported-primitives.md)
 - [Limitations / known issues](https://github.com/acizmarik/sharpdetect/blob/main/docs/guides/limitations.md)
 

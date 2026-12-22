@@ -153,6 +153,18 @@ public class CommandArgumentsValidatorTests
     }
 
     [Fact]
+    public void Validate_NonExistentSuppressionFile_NamesTheFile()
+    {
+        var message = Validate(BuildArguments(
+            analysis: new AnalysisPluginConfigurationArgs(
+                pluginName: "FastTrack",
+                suppressionFiles: [ExistingAssembly, "missing-suppressions.json"])));
+
+        Assert.Contains("Could not find suppression file: \"missing-suppressions.json\".", message);
+        Assert.DoesNotContain($"Could not find suppression file: \"{ExistingAssembly}\"", message);
+    }
+
+    [Fact]
     public void Validate_BareHostCommandName_IsNotCheckedForExistence()
     {
         var message = Validate(BuildArguments(

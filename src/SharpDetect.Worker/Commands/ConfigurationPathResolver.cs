@@ -80,7 +80,8 @@ public static class ConfigurationPathResolver
             temporaryFilesFolder: ResolveOptional(analysis.TemporaryFilesFolder, baseDirectory),
             reportsFolder: ResolveOptional(analysis.ReportsFolder, baseDirectory),
             reportFileName: analysis.ReportFileName,
-            sessionId: analysis.SessionId);
+            sessionId: analysis.SessionId,
+            suppressionFiles: analysis.SuppressionFiles?.Select(path => ResolvePath(path, baseDirectory)).ToArray());
     }
 
     private static bool IsCommandName(string path)

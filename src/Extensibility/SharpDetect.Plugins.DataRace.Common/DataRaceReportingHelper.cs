@@ -16,6 +16,7 @@ public abstract class DataRaceReportingHelper
     private readonly IMetadataContext _metadataContext;
     private readonly ISymbolResolver _symbolResolver;
     private readonly List<DataRaceInfo> _detectedRaces;
+    private readonly DataRaceSuppressor _suppressor;
 
     protected int RaceOccurrenceCount => _detectedRaces.Count;
 
@@ -24,13 +25,15 @@ public abstract class DataRaceReportingHelper
         IMetadataContext metadataContext,
         ISymbolResolver symbolResolver,
         string reportCategory,
-        List<DataRaceInfo> detectedRaces)
+        List<DataRaceInfo> detectedRaces,
+        DataRaceSuppressor suppressor)
     {
         _reporter = reporter;
         _metadataContext = metadataContext;
         _symbolResolver = symbolResolver;
         _reportCategory = reportCategory;
         _detectedRaces = detectedRaces;
+        _suppressor = suppressor;
     }
 
     protected abstract string GetViolationTitle(int raceCount, int fieldCount);
@@ -41,6 +44,9 @@ public abstract class DataRaceReportingHelper
     {
         var (raceCount, fieldCount) = PrepareViolationDiagnostics();
         AddStatisticsToReport(_reporter, raceCount, fieldCount);
+        foreach (var suppression in _suppressor.GetUsages())
+            _reporter.AddSuppression(suppression);
+
         return _reporter.Build();
     }
 
@@ -57,14 +63,16 @@ public abstract class DataRaceReportingHelper
     {
         if (_detectedRaces.Count == 0)
         {
-            _reporter.SetTitle("No data races detected");
-            _reporter.SetDescription("All analyzed field accesses appear properly synchronized.");
+            _reporter.SetTitle($"No data races detected{FormatSuppressedSuffix()}");
+            _reporter.SetDescription(_suppressor.RaceCount == 0
+                ? "All analyzed field accesses appear properly synchronized."
+                : "Every detected data race matches a suppression.");
             return (0, 0);
         }
 
         var (races, fieldCount) = Rank([.. RaceAggregator.Aggregate(_detectedRaces).Select(Resolve)]);
 
-        _reporter.SetTitle(GetViolationTitle(races.Count, fieldCount));
+        _reporter.SetTitle($"{GetViolationTitle(races.Count, fieldCount)}{FormatSuppressedSuffix()}");
         _reporter.SetDescription(races.Count == RaceOccurrenceCount
             ? "Each race is a pair of conflicting accesses on one field."
             : $"Each race is a pair of conflicting accesses on one field, folded from {RaceOccurrenceCount} raw detector events.");
@@ -75,6 +83,9 @@ public abstract class DataRaceReportingHelper
 
         return (races.Count, fieldCount);
     }
+
+    private string FormatSuppressedSuffix()
+        => _suppressor.RaceCount == 0 ? string.Empty : $" ({_suppressor.RaceCount} suppressed)";
 
     private ResolvedRace Resolve(RaceGroup group)
     {

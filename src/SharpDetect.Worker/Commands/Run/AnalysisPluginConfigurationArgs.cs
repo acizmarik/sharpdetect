@@ -29,6 +29,7 @@ public sealed class AnalysisPluginConfigurationArgs
     public string? ReportsFolder { get; }
     public string? ReportFileName { get; }
     public string? SessionId { get; }
+    public string[]? SuppressionFiles { get; }
 
     [JsonConstructor]
     public AnalysisPluginConfigurationArgs(
@@ -41,7 +42,8 @@ public sealed class AnalysisPluginConfigurationArgs
         string? temporaryFilesFolder = null,
         string? reportsFolder = null,
         string? reportFileName = null,
-        string? sessionId = null)
+        string? sessionId = null,
+        string[]? suppressionFiles = null)
     {
         var path = pathRaw ?? DefaultPath;
         Guard.IsNotNullOrWhiteSpace(path);
@@ -59,5 +61,22 @@ public sealed class AnalysisPluginConfigurationArgs
         ReportsFolder = reportsFolder;
         ReportFileName = reportFileName;
         SessionId = sessionId;
+        SuppressionFiles = suppressionFiles;
+    }
+
+    public AnalysisPluginConfigurationArgs AddSuppressionFiles(IEnumerable<string> paths)
+    {
+        return new AnalysisPluginConfigurationArgs(
+            configuration: Configuration,
+            pluginFullTypeName: PluginFullTypeName,
+            pluginName: PluginName,
+            pathRaw: PathRaw,
+            renderReport: RenderReport,
+            logLevel: LogLevel,
+            temporaryFilesFolder: TemporaryFilesFolder,
+            reportsFolder: ReportsFolder,
+            reportFileName: ReportFileName,
+            sessionId: SessionId,
+            suppressionFiles: [.. SuppressionFiles ?? [], .. paths]);
     }
 }

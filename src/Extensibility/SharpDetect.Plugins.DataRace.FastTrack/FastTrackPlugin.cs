@@ -29,6 +29,7 @@ public partial class FastTrackPlugin : PerThreadOrderingPluginBase, IPlugin
 
     private readonly FastTrackDetector _detector;
     private readonly FastTrackPluginConfiguration _pluginConfiguration;
+    private readonly DataRaceSuppressor _suppressor;
     private readonly HashSet<FieldId> _reportedRacyFields = [];
     private readonly List<DataRaceInfo> _detectedRaces = [];
     private readonly HashSet<ProcessThreadId> _trackedThreads = [];
@@ -42,6 +43,7 @@ public partial class FastTrackPlugin : PerThreadOrderingPluginBase, IPlugin
         IArgumentsParser argumentsParser,
         IProfilerCommandSenderProvider profilerCommandSenderProvider,
         PathsConfiguration pathsConfiguration,
+        SuppressionsConfiguration suppressionsConfiguration,
         TimeProvider timeProvider,
         ILogger<FastTrackPlugin> logger)
         : base(
@@ -55,6 +57,7 @@ public partial class FastTrackPlugin : PerThreadOrderingPluginBase, IPlugin
     {
         _pluginConfiguration = pluginOptionsConfiguration.ParseConfigurationOrDefault<FastTrackPluginConfiguration>();
         _detector = new FastTrackDetector(_pluginConfiguration, metadataContext, timeProvider, logger, GetThreadName);
+        _suppressor = new DataRaceSuppressor(suppressionsConfiguration);
 
         ProfilerConfiguration = ProfilerConfiguration.Create(
             eventMask: COR_PRF_MONITOR.COR_PRF_MONITOR_ASSEMBLY_LOADS |
@@ -426,6 +429,9 @@ public partial class FastTrackPlugin : PerThreadOrderingPluginBase, IPlugin
 
     private void RecordDataRace(DataRaceInfo raceInfo)
     {
+        if (_suppressor.TrySuppress(raceInfo))
+            return;
+
         _detectedRaces.Add(raceInfo);
         if (!Logger.IsEnabled(LogLevel.Warning) || !_reportedRacyFields.Add(raceInfo.FieldId))
             return;

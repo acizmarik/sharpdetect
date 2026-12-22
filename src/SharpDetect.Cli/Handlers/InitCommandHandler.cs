@@ -64,6 +64,9 @@ internal sealed class InitCommandHandler
         var templateArgs = BuildRunCommandArgs(_options with
         {
             TargetPath = ConfigurationPathResolver.MakeRelative(_options.TargetPath, _currentDirectory, configurationDirectory),
+            SuppressionFiles = _options.SuppressionFiles?
+                .Select(path => ConfigurationPathResolver.MakeRelative(path, _currentDirectory, configurationDirectory))
+                .ToArray(),
             Output = (_options.Output ?? OutputOptions.Default).MapReportPath(
                 path => ConfigurationPathResolver.MakeRelative(path, _currentDirectory, configurationDirectory))
         });
@@ -97,6 +100,9 @@ internal sealed class InitCommandHandler
                 configuration: pluginConfiguration,
                 pluginName: pluginNameOrTypeFullName,
                 renderReport: true);
+
+        if (options.SuppressionFiles is { Length: > 0 } suppressionFiles)
+            analysis = analysis.AddSuppressionFiles(suppressionFiles);
 
         var arguments = new RunCommandArgs(Runtime: null, target, analysis);
         return (options.Output ?? OutputOptions.Default).ApplyTo(arguments);

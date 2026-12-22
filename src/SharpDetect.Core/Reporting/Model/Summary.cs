@@ -13,6 +13,7 @@ public class Summary
     public readonly TimingInfo TimingInfo;
     public readonly EnvironmentInfo EnvironmentInfo;
     private readonly ImmutableArray<Report> _reports;
+    private readonly ImmutableArray<SuppressionUsage> _suppressions;
     private readonly ImmutableArray<(string, string)> _collectionProperties;
     private readonly ImmutableArray<(string, string)> _runtimeProperties;
     private readonly ImmutableArray<ModuleInfo> _modules;
@@ -26,7 +27,8 @@ public class Summary
         IEnumerable<(string, string)> runtimeProps,
         IEnumerable<(string, string)> collectionProps,
         IEnumerable<ModuleInfo> modules,
-        IEnumerable<Report> reports)
+        IEnumerable<Report> reports,
+        IEnumerable<SuppressionUsage> suppressions)
     {
         Title = title;
         Description = description;
@@ -37,7 +39,7 @@ public class Summary
         _collectionProperties = [..collectionProps];
         _modules = [..modules];
         _reports = [..reports];
-
+        _suppressions = [..suppressions];
     }
 
     public ImmutableArray<(string Key, string Value)> GetRuntimeProperties()
@@ -51,4 +53,7 @@ public class Summary
 
     public IEnumerable<Report> GetAllReports()
         => _reports;
+
+    public ImmutableArray<SuppressionUsage> GetSuppressions()
+        => _suppressions;
 }
