@@ -9,13 +9,14 @@ public static class TargetArgumentsBuilder
 {
     public static List<string> Build(
         RunCommandArgs arguments,
+        TestRun? testRun,
         IReadOnlyDictionary<string, string>? environmentVariables = null) => arguments.Target.Kind switch
     {
         TargetKind.Executable => BuildExecutableArguments(arguments),
-        TargetKind.TestAssembly => arguments.Target.Test?.Runner switch
+        TargetKind.TestAssembly => testRun switch
         {
-            TestRunner.Mtp => BuildMtpTestArguments(arguments),
-            TestRunner.VsTest => BuildVsTestArguments(arguments, environmentVariables ?? EmptyEnv),
+            { Runner: TestRunner.Mtp } => BuildMtpTestArguments(arguments, testRun.ApplicationKind),
+            { Runner: TestRunner.VsTest } => BuildVsTestArguments(arguments, environmentVariables ?? EmptyEnv),
             _ => throw new ArgumentException($"Target.Test must be specified when Target.Kind is \"{TargetKind.TestAssembly}\".")
         },
         _ => throw new ArgumentOutOfRangeException(nameof(arguments))
@@ -24,8 +25,8 @@ public static class TargetArgumentsBuilder
     private static readonly IReadOnlyDictionary<string, string> EmptyEnv =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
-    public static bool RequiresEnvironmentInjection(RunCommandArgs arguments) =>
-        arguments.Target is { Kind: TargetKind.TestAssembly, Test.Runner: TestRunner.VsTest };
+    public static bool RequiresEnvironmentInjection(TestRun? testRun) =>
+        testRun is { Runner: TestRunner.VsTest };
 
     private static List<string> BuildExecutableArguments(RunCommandArgs arguments)
     {
@@ -39,7 +40,7 @@ public static class TargetArgumentsBuilder
         return argsBuilder;
     }
 
-    private static List<string> BuildMtpTestArguments(RunCommandArgs arguments)
+    private static List<string> BuildMtpTestArguments(RunCommandArgs arguments, TestApplicationKind applicationKind)
     {
         var test = arguments.Target.Test!;
         var argsBuilder = new List<string>(capacity: 5);
@@ -50,7 +51,7 @@ public static class TargetArgumentsBuilder
         
         if (test.Filter is { } filter)
         {
-            argsBuilder.Add("--treenode-filter");
+            argsBuilder.Add(GetMtpFilterOption(applicationKind));
             argsBuilder.Add(filter);
         }
         
@@ -60,6 +61,14 @@ public static class TargetArgumentsBuilder
         
         return argsBuilder;
     }
+
+    private static string GetMtpFilterOption(TestApplicationKind applicationKind) => applicationKind switch
+    {
+        TestApplicationKind.XunitV3TestingPlatform => "--filter-query",
+        TestApplicationKind.XunitV3Console => "-filter",
+        TestApplicationKind.NUnit or TestApplicationKind.MSTest => "--filter",
+        _ => "--treenode-filter"
+    };
 
     private static List<string> BuildVsTestArguments(
         RunCommandArgs arguments,

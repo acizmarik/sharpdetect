@@ -11,6 +11,8 @@ public enum AnalysisGapKind
     EventsDiscarded,
     EventsDropped,
     NoTestsRan,
+    TooFewTestsRan,
+    TestRunNotCompleted,
     StoppedByUser
 }
 
@@ -26,7 +28,7 @@ public sealed record AnalysisOutcome(IReadOnlyList<AnalysisGap> Gaps)
     {
         Gaps =
         [
-            .. Gaps.Where(gap => gap.Kind != AnalysisGapKind.ProcessNotFinished),
+            .. Gaps.Where(gap => gap.Kind is not (AnalysisGapKind.ProcessNotFinished or AnalysisGapKind.TestRunNotCompleted)),
             new AnalysisGap(AnalysisGapKind.StoppedByUser, "Analysis was stopped by the user before the target exited.")
         ]
     };

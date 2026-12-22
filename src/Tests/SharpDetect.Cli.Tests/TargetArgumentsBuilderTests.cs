@@ -15,12 +15,15 @@ public class TargetArgumentsBuilderTests
             Target: target,
             Analysis: new AnalysisPluginConfigurationArgs(pluginName: "TestPlugin"));
 
+    private static readonly TestRun Mtp = new(TestRunner.Mtp, TestApplicationKind.Unknown);
+    private static readonly TestRun VsTest = new(TestRunner.VsTest, TestApplicationKind.Unknown);
+
     [Fact]
     public void Executable_Produces_Path_Only()
     {
         var args = CreateArgs(new TargetConfigurationArgs(path: "MyApp.dll"));
 
-        var result = TargetArgumentsBuilder.Build(args);
+        var result = TargetArgumentsBuilder.Build(args, testRun: null);
 
         Assert.Equal(new[] { "MyApp.dll" }, result);
     }
@@ -30,7 +33,7 @@ public class TargetArgumentsBuilderTests
     {
         var args = CreateArgs(new TargetConfigurationArgs(path: "MyApp.dll", args: ["--foo"]));
 
-        var result = TargetArgumentsBuilder.Build(args);
+        var result = TargetArgumentsBuilder.Build(args, testRun: null);
 
         Assert.Equal(new[] { "MyApp.dll", "--foo" }, result);
     }
@@ -43,7 +46,7 @@ public class TargetArgumentsBuilderTests
             kind: TargetKind.TestAssembly,
             test: new TestTargetConfigurationArgs(runner: TestRunner.Mtp)));
 
-        var result = TargetArgumentsBuilder.Build(args);
+        var result = TargetArgumentsBuilder.Build(args, Mtp);
 
         Assert.Equal(new[] { "MyTests.dll" }, result);
     }
@@ -56,11 +59,30 @@ public class TargetArgumentsBuilderTests
             kind: TargetKind.TestAssembly,
             test: new TestTargetConfigurationArgs(runner: TestRunner.Mtp, filter: "/*/*/*/RaceFact")));
 
-        var result = TargetArgumentsBuilder.Build(args);
+        var result = TargetArgumentsBuilder.Build(args, Mtp);
 
         Assert.Equal(
             new[] { "MyTests.dll", "--treenode-filter", "/*/*/*/RaceFact" },
             result);
+    }
+
+    [Theory]
+    [InlineData(TestApplicationKind.Unknown, "--treenode-filter")]
+    [InlineData(TestApplicationKind.TUnit, "--treenode-filter")]
+    [InlineData(TestApplicationKind.XunitV3TestingPlatform, "--filter-query")]
+    [InlineData(TestApplicationKind.XunitV3Console, "-filter")]
+    [InlineData(TestApplicationKind.NUnit, "--filter")]
+    [InlineData(TestApplicationKind.MSTest, "--filter")]
+    public void Mtp_TestAssembly_With_Filter_Emits_The_Option_Of_The_Application(TestApplicationKind applicationKind, string expectedOption)
+    {
+        var args = CreateArgs(new TargetConfigurationArgs(
+            path: "MyTests.dll",
+            kind: TargetKind.TestAssembly,
+            test: new TestTargetConfigurationArgs(filter: "RaceFact")));
+
+        var result = TargetArgumentsBuilder.Build(args, new TestRun(TestRunner.Mtp, applicationKind));
+
+        Assert.Equal(new[] { "MyTests.dll", expectedOption, "RaceFact" }, result);
     }
 
     [Fact]
@@ -74,7 +96,7 @@ public class TargetArgumentsBuilderTests
                 filter: "/*/*/*/RaceFact",
                 additionalRunnerArgs: ["--report-trx"])));
 
-        var result = TargetArgumentsBuilder.Build(args);
+        var result = TargetArgumentsBuilder.Build(args, Mtp);
 
         Assert.Equal(
             new[] { "MyTests.dll", "--treenode-filter", "/*/*/*/RaceFact", "--report-trx" },
@@ -94,7 +116,7 @@ public class TargetArgumentsBuilderTests
             ["CORECLR_PROFILER"] = "{abc}"
         };
 
-        var result = TargetArgumentsBuilder.Build(args, env);
+        var result = TargetArgumentsBuilder.Build(args, VsTest, env);
 
         Assert.Equal(
             new[]
@@ -114,7 +136,7 @@ public class TargetArgumentsBuilderTests
             kind: TargetKind.TestAssembly,
             test: new TestTargetConfigurationArgs(runner: TestRunner.VsTest, filter: "FullyQualifiedName~Foo")));
 
-        var result = TargetArgumentsBuilder.Build(args);
+        var result = TargetArgumentsBuilder.Build(args, VsTest);
 
         Assert.Equal(
             new[] { "test", "MyTests.dll", "--filter", "FullyQualifiedName~Foo" },
@@ -124,19 +146,9 @@ public class TargetArgumentsBuilderTests
     [Fact]
     public void RequiresEnvironmentInjection_Is_True_Only_For_VSTest()
     {
-        var executable = CreateArgs(new TargetConfigurationArgs(path: "MyApp.dll"));
-        var mtp = CreateArgs(new TargetConfigurationArgs(
-            path: "MyTests.dll",
-            kind: TargetKind.TestAssembly,
-            test: new TestTargetConfigurationArgs(runner: TestRunner.Mtp)));
-        var vstest = CreateArgs(new TargetConfigurationArgs(
-            path: "MyTests.dll",
-            kind: TargetKind.TestAssembly,
-            test: new TestTargetConfigurationArgs(runner: TestRunner.VsTest)));
-
-        Assert.False(TargetArgumentsBuilder.RequiresEnvironmentInjection(executable));
-        Assert.False(TargetArgumentsBuilder.RequiresEnvironmentInjection(mtp));
-        Assert.True(TargetArgumentsBuilder.RequiresEnvironmentInjection(vstest));
+        Assert.False(TargetArgumentsBuilder.RequiresEnvironmentInjection(testRun: null));
+        Assert.False(TargetArgumentsBuilder.RequiresEnvironmentInjection(Mtp));
+        Assert.True(TargetArgumentsBuilder.RequiresEnvironmentInjection(VsTest));
     }
 
     [Fact]
@@ -146,7 +158,7 @@ public class TargetArgumentsBuilderTests
             path: "MyTests.dll",
             kind: TargetKind.TestAssembly));
 
-        Assert.Throws<ArgumentException>(() => TargetArgumentsBuilder.Build(args));
+        Assert.Throws<ArgumentException>(() => TargetArgumentsBuilder.Build(args, testRun: null));
     }
 
     [Fact]
@@ -159,7 +171,7 @@ public class TargetArgumentsBuilderTests
             Target: new TargetConfigurationArgs(path: "MyApp.dll", args: ["race", "two words", "--flag"]),
             Analysis: new AnalysisPluginConfigurationArgs(pluginName: "TestPlugin"));
 
-        var result = TargetArgumentsBuilder.Build(args);
+        var result = TargetArgumentsBuilder.Build(args, testRun: null);
 
         Assert.Equal(new[] { "--roll-forward", "Major", "MyApp.dll", "race", "two words", "--flag" }, result);
     }
@@ -174,7 +186,7 @@ public class TargetArgumentsBuilderTests
                 runner: TestRunner.VsTest,
                 additionalRunnerArgs: ["--logger", "console;verbosity=detailed"])));
 
-        var result = TargetArgumentsBuilder.Build(args);
+        var result = TargetArgumentsBuilder.Build(args, VsTest);
 
         Assert.Equal(new[] { "test", "MyTests.dll", "--logger", "console;verbosity=detailed" }, result);
     }

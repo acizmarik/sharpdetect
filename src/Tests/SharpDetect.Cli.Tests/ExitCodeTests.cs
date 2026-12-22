@@ -58,6 +58,7 @@ public class ExitCodeTests
         var outcome = new AnalysisOutcome(
         [
             new AnalysisGap(AnalysisGapKind.ProcessNotFinished, "Process 42 did not report the end of its events."),
+            new AnalysisGap(AnalysisGapKind.TestRunNotCompleted, "The test runner did not complete the test run (exit code 3)."),
             new AnalysisGap(AnalysisGapKind.EventsDropped, "3 event(s) were dropped before reaching the analysis.")
         ]);
 

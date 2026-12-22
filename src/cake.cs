@@ -57,7 +57,12 @@ var profilers = new[] { "SharpDetect.Concurrency.Profiler" };
 var standaloneProjects = new[]
 {
     "./Samples/SimpleDataRaceTestsMtp/SimpleDataRaceTestsMtp.csproj",
-    "./Samples/SimpleDataRaceTestsVSTest/SimpleDataRaceTestsVSTest.csproj"
+    "./Samples/SimpleDataRaceTestsVSTest/SimpleDataRaceTestsVSTest.csproj",
+    "./Tests/SharpDetect.E2ETests.Subject.MSTest/SharpDetect.E2ETests.Subject.MSTest.csproj",
+    "./Tests/SharpDetect.E2ETests.Subject.NUnit/SharpDetect.E2ETests.Subject.NUnit.csproj",
+    "./Tests/SharpDetect.E2ETests.Subject.XunitV3/SharpDetect.E2ETests.Subject.XunitV3.csproj",
+    "./Tests/SharpDetect.E2ETests.Subject.XunitV3Console/SharpDetect.E2ETests.Subject.XunitV3Console.csproj",
+    "./Tests/SharpDetect.E2ETests.Subject.XunitV3MtpOff/SharpDetect.E2ETests.Subject.XunitV3MtpOff.csproj"
 };
 
 //////////////////////////////////////////////////////////////////////

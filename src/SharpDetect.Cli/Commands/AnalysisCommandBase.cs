@@ -23,7 +23,7 @@ public abstract partial class AnalysisCommandBase(PassThroughArguments passThrou
     [CommandOption("filter", 'f', Description = "Test filter expression (requires --test)")]
     public string? TestFilter { get; set; }
 
-    [CommandOption("runner", Description = "Test runner: Mtp (default) | VsTest (requires --test)")]
+    [CommandOption("runner", Description = "Test runner. Default: detected from the target (requires --test).")]
     public TestRunner? TestRunner { get; set; }
 
     [CommandOption("instrument-system-libraries", Description = "Instrument system assemblies (System, Microsoft, test frameworks..)")]

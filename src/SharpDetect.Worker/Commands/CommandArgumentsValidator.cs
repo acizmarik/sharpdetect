@@ -3,6 +3,7 @@
 
 using System.Reflection.PortableExecutable;
 using SharpDetect.Worker.Commands.Run;
+using SharpDetect.Worker.Services;
 
 namespace SharpDetect.Worker.Commands;
 
@@ -45,6 +46,12 @@ public static class CommandArgumentsValidator
         else if (!IsX64CompatibleAssembly(target, out var architectureError))
         {
             errors.Add(architectureError);
+        }
+        else if (configArgs is { Kind: TargetKind.TestAssembly, Test.Runner: TestRunner.Mtp } &&
+                 TestRun.Detect(target).Runner != TestRunner.Mtp)
+        {
+            errors.Add($"Test assembly \"{target}\" cannot run its tests by itself, so the runner \"{TestRunner.Mtp}\" would not run any tests. " +
+                       $"Use \"{TestRunner.VsTest}\", or leave the runner out to detect it.");
         }
 
         switch (configArgs.Kind)

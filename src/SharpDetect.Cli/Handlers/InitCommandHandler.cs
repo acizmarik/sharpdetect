@@ -80,7 +80,7 @@ internal sealed class InitCommandHandler
                 path: options.TargetPath,
                 kind: TargetKind.TestAssembly,
                 test: new TestTargetConfigurationArgs(
-                    options.TestRunner ?? TestTargetConfigurationArgs.DefaultRunner,
+                    options.TestRunner,
                     options.TestFilter,
                     additionalRunnerArgs: options.TargetArguments),
                 redirectInputOutput: new RedirectInputOutputConfigurationArgs(singleConsoleMode: true))
