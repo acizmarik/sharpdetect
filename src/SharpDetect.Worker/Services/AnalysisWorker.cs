@@ -23,7 +23,6 @@ public sealed class AnalysisWorker : IAnalysisWorker
     private const int MaxPollsPerReceiver = 64;
     private const int MaxConsecutiveEmptyPolls = 50;
     private const int MaxConsecutiveFailedRecords = 1000;
-    private const int MtpZeroTestsExitCode = 8;
 
     private readonly RunCommandArgs _arguments;
     private readonly IPlugin _plugin;
@@ -59,9 +58,10 @@ public sealed class AnalysisWorker : IAnalysisWorker
             _plugin.ProfilerConfiguration.SerializeToFile(configurationPath);
             _logger.LogTrace("Serialized analyzed method descriptors into file: \"{Path}\".", configurationPath);
 
+            var testRun = TestRun.Resolve(_arguments.Target);
             var targetStartTimestamp = Stopwatch.GetTimestamp();
             using var targetCts = new CancellationTokenSource();
-            var targetApplicationProcess = BuildTargetApplicationCommand().ExecuteAsync(targetCts.Token, cancellationToken);
+            var targetApplicationProcess = BuildTargetApplicationCommand(testRun).ExecuteAsync(targetCts.Token, cancellationToken);
             var rootPid = (uint)targetApplicationProcess.ProcessId;
             AnalysisWorkerMetrics.TargetStarted(rootPid);
             _logger.LogInformation("Started process with PID: {Pid}.", rootPid);
@@ -100,10 +100,11 @@ public sealed class AnalysisWorker : IAnalysisWorker
                 Stopwatch.GetElapsedTime(targetStartTimestamp, targetExit));
             var processTail = Stopwatch.GetElapsedTime(targetExit, processTailEnd);
             AnalysisWorkerMetrics.ProcessTailCompleted(processTail > TimeSpan.Zero ? processTail : TimeSpan.Zero);
-            if (targetExitCode is { } exitCode and not 0)
+            var testRunGap = TestRunnerExitCodes.GetGap(testRun, targetExitCode);
+            if (testRunGap is null && targetExitCode is { } exitCode and not 0)
                 LogNonZeroExitCode(exitCode);
 
-            return CreateOutcome(progress, targetExitCode);
+            return CreateOutcome(progress, testRunGap);
         }
         finally
         {
@@ -121,17 +122,11 @@ public sealed class AnalysisWorker : IAnalysisWorker
             return;
         }
 
-        if (IsMtpZeroTestsExitCode(exitCode))
-            return;
-
         _logger.LogWarning(
-            "Test runner exited with non-zero exit code: {ExitCode} (0x{ExitCodeHex:X8}). A test failed, or the tests could not be run.",
+            "Test runner exited with non-zero exit code: {ExitCode} (0x{ExitCodeHex:X8}). A test failed, a coverage threshold was missed, or the tests could not be run.",
             exitCode,
             exitCode);
     }
-
-    private bool IsMtpZeroTestsExitCode(int? exitCode)
-        => _arguments.Target is { Kind: TargetKind.TestAssembly, Test.Runner: TestRunner.Mtp } && exitCode == MtpZeroTestsExitCode;
 
     private static async Task<int?> GetTargetExitCodeAsync(CommandTask<CommandResult> targetProcess)
     {
@@ -162,17 +157,17 @@ public sealed class AnalysisWorker : IAnalysisWorker
         }
     }
 
-    private Command BuildTargetApplicationCommand()
+    private Command BuildTargetApplicationCommand(TestRun? testRun)
     {
         var host = _arguments.Runtime.Host?.Path ?? "dotnet";
         var environmentVariables = BuildTargetEnvironmentVariables();
-        var argsBuilder = TargetArgumentsBuilder.Build(_arguments, environmentVariables);
+        var argsBuilder = TargetArgumentsBuilder.Build(_arguments, testRun, environmentVariables);
 
         var command = Cli.Wrap(host)
             .WithArguments(argsBuilder)
             .WithValidation(CommandResultValidation.None);
 
-        if (!TargetArgumentsBuilder.RequiresEnvironmentInjection(_arguments))
+        if (!TargetArgumentsBuilder.RequiresEnvironmentInjection(testRun))
         {
             command = command.WithEnvironmentVariables(builder =>
             {
@@ -440,7 +435,7 @@ public sealed class AnalysisWorker : IAnalysisWorker
         }
     }
     
-    private AnalysisOutcome CreateOutcome(AnalysisProgress progress, int? targetExitCode)
+    private AnalysisOutcome CreateOutcome(AnalysisProgress progress, AnalysisGap? testRunGap)
     {
         var gaps = new List<AnalysisGap>();
         if (progress.RegisteredPids.Count == 0)
@@ -462,8 +457,8 @@ public sealed class AnalysisWorker : IAnalysisWorker
         if (progress.DroppedRecords > 0)
             gaps.Add(new AnalysisGap(AnalysisGapKind.EventsDropped, $"{progress.DroppedRecords} event(s) were dropped before reaching the analysis."));
 
-        if (IsMtpZeroTestsExitCode(targetExitCode))
-            gaps.Add(new AnalysisGap(AnalysisGapKind.NoTestsRan, "No tests ran. The test filter matched no tests."));
+        if (testRunGap is not null)
+            gaps.Add(testRunGap);
 
         foreach (var gap in gaps)
             _logger.LogInformation("Analysis is incomplete: {Gap}", gap.Description);

@@ -123,6 +123,23 @@ public class SharpDetectInitCommandHandlerTests
     }
 
     [Fact]
+    public void Init_WithTestFlagAndNoRunner_LeavesTheRunnerToDetection()
+    {
+        var actualTemplate =
+            new InitCommandHandler(
+                outputFile: "TestConfig.json",
+                new AnalysisOptions(
+                    PluginNameOrTypeFullName: "TestPlugin",
+                    TargetPath: "TestTarget.dll",
+                    IsTest: true))
+            .CreateTemplateConfigurationJson();
+
+        var arguments = CommandDeserializer.DeserializeCommandArguments<RunCommandArgs>(actualTemplate);
+        Assert.DoesNotContain("\"Runner\"", actualTemplate);
+        Assert.Null(arguments.Target.Test!.Runner);
+    }
+
+    [Fact]
     public void Init_FastTrackPlugin_EmitsBaseSkipList()
     {
         var actualTemplate =
