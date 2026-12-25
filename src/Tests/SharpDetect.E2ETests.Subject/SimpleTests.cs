@@ -3316,6 +3316,22 @@ namespace SharpDetect.E2ETests.Subject
             waiter.Join();
         }
 
+        public static void Test_NoDataRace_NestedLambda_CachedDelegate()
+        {
+            var offset = 1;
+            Action sumWithOffset = () => _ = new[] { 1, 2, 3 }.Sum(x => x + offset);
+            RunConcurrently(sumWithOffset, sumWithOffset);
+        }
+
+        public static void Test_DataRace_CapturedDelegate_WriteWriteRace()
+        {
+            Action? callback = null;
+            RunConcurrently(
+                () => callback = static () => { },
+                () => callback = static () => { });
+            callback?.Invoke();
+        }
+
         public static void Test_SingleGarbageCollection_ObjectTracking_Simple()
         {
             // Generate garbage

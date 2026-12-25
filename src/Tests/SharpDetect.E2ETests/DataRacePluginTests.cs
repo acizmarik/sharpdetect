@@ -784,6 +784,16 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
         => AssertDoesNotDetectDataRace("Test_NoDataRace_WaitAny_AbandonedMutex_WaiterStillOrdered", sdk, plugin);
 
     [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_NestedLambda_CachedDelegate(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_NestedLambda_CachedDelegate", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_CapturedDelegate_WriteWriteRace(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_CapturedDelegate_WriteWriteRace", sdk, plugin);
+
+    [Theory]
     [MemberData(nameof(SdkVersions.Net10WithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public async Task CanRenderReport(string sdk, string pluginFullTypeName)
     {

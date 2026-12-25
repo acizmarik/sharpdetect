@@ -11,6 +11,6 @@ public enum FieldFlags
     IsThreadStatic = 1 << 2,
     IsAsyncStateMachineInternalField = 1 << 3,
     IsTaskOrContinuationInternalField = 1 << 4,
-    IsStaticDelegateType = 1 << 5,
+    IsCompilerGeneratedDelegateCache = 1 << 5,
 }
 
