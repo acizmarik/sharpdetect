@@ -1297,6 +1297,30 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_NoDataRace_Channel_PublishThenRead):
                     Test_NoDataRace_Channel_PublishThenRead();
                     break;
+                case nameof(Test_NoDataRace_Channel_SingleReader_PublishThenRead):
+                    Test_NoDataRace_Channel_SingleReader_PublishThenRead();
+                    break;
+                case nameof(Test_NoDataRace_Channel_Bounded_PublishThenRead):
+                    Test_NoDataRace_Channel_Bounded_PublishThenRead();
+                    break;
+                case nameof(Test_NoDataRace_Channel_WriteThenCompletePendingRead):
+                    Test_NoDataRace_Channel_WriteThenCompletePendingRead();
+                    break;
+                case nameof(Test_NoDataRace_Channel_SingleReader_WriteThenCompletePendingRead):
+                    Test_NoDataRace_Channel_SingleReader_WriteThenCompletePendingRead();
+                    break;
+                case nameof(Test_NoDataRace_Channel_Bounded_WriteThenCompletePendingRead):
+                    Test_NoDataRace_Channel_Bounded_WriteThenCompletePendingRead();
+                    break;
+                case nameof(Test_NoDataRace_Channel_WriteThenCompletePendingWrite):
+                    Test_NoDataRace_Channel_WriteThenCompletePendingWrite();
+                    break;
+                case nameof(Test_NoDataRace_Channel_WriteThenCloseWithPendingRead):
+                    Test_NoDataRace_Channel_WriteThenCloseWithPendingRead();
+                    break;
+                case nameof(Test_DataRace_Channel_WriteAfterCompletingPendingRead):
+                    Test_DataRace_Channel_WriteAfterCompletingPendingRead();
+                    break;
                 case nameof(Test_NoDataRace_ThreadPoolQueueUserWorkItem_PublishThenRead):
                     Test_NoDataRace_ThreadPoolQueueUserWorkItem_PublishThenRead();
                     break;

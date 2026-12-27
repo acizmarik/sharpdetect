@@ -17,7 +17,8 @@
 Accesses ordered only by synchronization that is not [supported](supported-primitives.md) are reported as races. Common examples:
 - `SpinLock`, `LazyInitializer`, named wait handles, and `[MethodImpl(MethodImplOptions.Synchronized)]` before .NET 10
 - `Interlocked` and `Volatile` calls on anything other than a field of a class, such as an array element, a field of a struct or a `ref` parameter
-- Value types passed through a concurrent collection, since publication is tracked by object identity
+- Value types passed through a concurrent collection or buffered in an unbounded channel, since publication is tracked by object identity
+- Async iterators (`await foreach`, including `ChannelReader.ReadAllAsync`), when the next element is produced on another thread just before the consumer awaits it
 
 ### Overhead
 

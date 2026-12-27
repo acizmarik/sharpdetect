@@ -226,6 +226,125 @@ public static partial class Program
             () => _ = SpinUntilTaken<DataRace>(channel.Reader.TryRead).Test_DataRace_ValueType_InstanceProperty);
     }
 
+    public static void Test_NoDataRace_Channel_SingleReader_PublishThenRead()
+    {
+        var channel = Channel.CreateUnbounded<DataRace>(new UnboundedChannelOptions { SingleReader = true });
+        RunConcurrently(
+            () => channel.Writer.TryWrite(new DataRace { Test_DataRace_ValueType_InstanceProperty = 42 }),
+            () => _ = SpinUntilTaken<DataRace>(channel.Reader.TryRead).Test_DataRace_ValueType_InstanceProperty);
+    }
+
+    public static void Test_NoDataRace_Channel_Bounded_PublishThenRead()
+    {
+        var channel = Channel.CreateBounded<DataRace>(capacity: 1);
+        RunConcurrently(
+            () => channel.Writer.TryWrite(new DataRace { Test_DataRace_ValueType_InstanceProperty = 42 }),
+            () => _ = SpinUntilTaken<DataRace>(channel.Reader.TryRead).Test_DataRace_ValueType_InstanceProperty);
+    }
+
+    public static void Test_NoDataRace_Channel_WriteThenCompletePendingRead()
+        => WriteThenCompletePendingRead(Channel.CreateUnbounded<int>());
+
+    public static void Test_NoDataRace_Channel_SingleReader_WriteThenCompletePendingRead()
+        => WriteThenCompletePendingRead(Channel.CreateUnbounded<int>(new UnboundedChannelOptions { SingleReader = true }));
+
+    public static void Test_NoDataRace_Channel_Bounded_WriteThenCompletePendingRead()
+        => WriteThenCompletePendingRead(Channel.CreateBounded<int>(capacity: 1));
+
+    private static void WriteThenCompletePendingRead(Channel<int> channel)
+    {
+        var instance = new DataRace();
+        using var pending = new ManualResetEventSlim();
+        RunConcurrently(
+            () =>
+            {
+                pending.Wait(WaitTimeout);
+                instance.Test_DataRace_ValueType_InstanceProperty = 42;
+                channel.Writer.TryWrite(0);
+            },
+            () =>
+            {
+                var read = channel.Reader.ReadAsync();
+                pending.Set();
+                SpinUntil(() => read.IsCompleted);
+                _ = read.Result;
+                _ = instance.Test_DataRace_ValueType_InstanceProperty;
+            });
+    }
+
+    public static void Test_NoDataRace_Channel_WriteThenCompletePendingWrite()
+    {
+        var instance = new DataRace();
+        var channel = Channel.CreateBounded<int>(capacity: 1);
+        channel.Writer.TryWrite(0);
+        using var pending = new ManualResetEventSlim();
+        RunConcurrently(
+            () =>
+            {
+                pending.Wait(WaitTimeout);
+                instance.Test_DataRace_ValueType_InstanceProperty = 42;
+                channel.Reader.TryRead(out _);
+            },
+            () =>
+            {
+                var write = channel.Writer.WriteAsync(1);
+                pending.Set();
+                SpinUntil(() => write.IsCompleted);
+                write.GetAwaiter().GetResult();
+                _ = instance.Test_DataRace_ValueType_InstanceProperty;
+            });
+    }
+
+    public static void Test_NoDataRace_Channel_WriteThenCloseWithPendingRead()
+    {
+        var instance = new DataRace();
+        var channel = Channel.CreateUnbounded<int>();
+        using var pending = new ManualResetEventSlim();
+        RunConcurrently(
+            () =>
+            {
+                pending.Wait(WaitTimeout);
+                instance.Test_DataRace_ValueType_InstanceProperty = 42;
+                channel.Writer.Complete();
+            },
+            () =>
+            {
+                var read = channel.Reader.ReadAsync();
+                pending.Set();
+                SpinUntil(() => read.IsCompleted);
+                try
+                {
+                    _ = read.Result;
+                }
+                catch (ChannelClosedException)
+                {
+                    _ = instance.Test_DataRace_ValueType_InstanceProperty;
+                }
+            });
+    }
+
+    public static void Test_DataRace_Channel_WriteAfterCompletingPendingRead()
+    {
+        var instance = new DataRace();
+        var channel = Channel.CreateUnbounded<int>();
+        using var pending = new ManualResetEventSlim();
+        RunConcurrently(
+            () =>
+            {
+                pending.Wait(WaitTimeout);
+                channel.Writer.TryWrite(0);
+                instance.Test_DataRace_ValueType_InstanceProperty = 42;
+            },
+            () =>
+            {
+                var read = channel.Reader.ReadAsync();
+                pending.Set();
+                SpinUntil(() => read.IsCompleted);
+                _ = read.Result;
+                _ = instance.Test_DataRace_ValueType_InstanceProperty;
+            });
+    }
+
     public static void Test_NoDataRace_ThreadPoolQueueUserWorkItem_PublishThenRead()
     {
         using var done = new ManualResetEventSlim();

@@ -945,6 +945,46 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Channel_SingleReader_PublishThenRead(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Channel_SingleReader_PublishThenRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Channel_Bounded_PublishThenRead(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Channel_Bounded_PublishThenRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Channel_WriteThenCompletePendingRead(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Channel_WriteThenCompletePendingRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Channel_SingleReader_WriteThenCompletePendingRead(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Channel_SingleReader_WriteThenCompletePendingRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Channel_Bounded_WriteThenCompletePendingRead(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Channel_Bounded_WriteThenCompletePendingRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Channel_WriteThenCompletePendingWrite(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Channel_WriteThenCompletePendingWrite", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Channel_WriteThenCloseWithPendingRead(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Channel_WriteThenCloseWithPendingRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_Channel_WriteAfterCompletingPendingRead(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_Channel_WriteAfterCompletingPendingRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public Task NoDataRace_ThreadPoolQueueUserWorkItem_PublishThenRead(string sdk, string plugin)
         => AssertDoesNotDetectDataRace("Test_NoDataRace_ThreadPoolQueueUserWorkItem_PublishThenRead", sdk, plugin);
 
