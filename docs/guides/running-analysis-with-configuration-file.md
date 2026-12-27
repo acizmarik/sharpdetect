@@ -82,7 +82,8 @@ sharpdetect run AnalysisDescriptor.json
 - `Test` (required when `Kind` is `TestAssembly`)
   - Properties:
     - `Runner`
-      - Either `Mtp` (default) or `VsTest`
+      - Either `Mtp` or `VsTest`
+      - Detected from the target assembly by default
     - `Filter`
       - See [Running Analysis Against Unit Tests](running-analysis-against-tests.md) for filter syntax
     - `AdditionalRunnerArgs`

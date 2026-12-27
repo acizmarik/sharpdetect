@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using SharpDetect.E2ETests.Utils;
+using SharpDetect.Plugins.DataRace.Common;
 using SharpDetect.Worker;
 using SharpDetect.Worker.Commands.Run;
 using Xunit;
@@ -21,34 +22,59 @@ public class TestProjectIntegrationTests(ITestOutputHelper testOutput)
     private const string VsTestRelativePath =
         "../../../../../Samples/SimpleDataRaceTestsVSTest/bin/%BUILD_CONFIGURATION%/%SDK%/SimpleDataRaceTestsVSTest.dll";
 
-    private static readonly string[] SkipSystemAssemblies = [ "System.", "Microsoft.", "TUnit.", "xunit.", "Newtonsoft." ];
+    private const string XunitV3ConsoleRelativePath =
+        "../../../../SharpDetect.E2ETests.Subject.XunitV3Console/bin/%BUILD_CONFIGURATION%/%SDK%/SharpDetect.E2ETests.Subject.XunitV3Console.dll";
 
-    [Fact]
-    public Task Mtp_RaceFact_Detects_Race()
-        => AssertDetectsRace(MtpRelativePath, TestRunner.Mtp, "/*/*/*/RaceFact");
+    private const string XunitV3MtpOffRelativePath =
+        "../../../../SharpDetect.E2ETests.Subject.XunitV3MtpOff/bin/%BUILD_CONFIGURATION%/%SDK%/SharpDetect.E2ETests.Subject.XunitV3MtpOff.dll";
 
-    [Fact]
-    public Task Mtp_CleanFact_Detects_No_Race()
-        => AssertDoesNotDetectRace(MtpRelativePath, TestRunner.Mtp, "/*/*/*/CleanFact");
+    private const string MSTestRelativePath =
+        "../../../../SharpDetect.E2ETests.Subject.MSTest/bin/%BUILD_CONFIGURATION%/%SDK%/SharpDetect.E2ETests.Subject.MSTest.dll";
 
-    [Fact]
-    public Task VSTest_RaceFact_Detects_Race()
-        => AssertDetectsRace(VsTestRelativePath, TestRunner.VsTest, "FullyQualifiedName~RaceFact");
+    private const string NUnitRelativePath =
+        "../../../../SharpDetect.E2ETests.Subject.NUnit/bin/%BUILD_CONFIGURATION%/%SDK%/SharpDetect.E2ETests.Subject.NUnit.dll";
 
-    [Fact]
-    public Task VSTest_CleanFact_Detects_No_Race()
-        => AssertDoesNotDetectRace(VsTestRelativePath, TestRunner.VsTest, "FullyQualifiedName~CleanFact");
+    private const string XunitV3RelativePath =
+        "../../../../SharpDetect.E2ETests.Subject.XunitV3/bin/%BUILD_CONFIGURATION%/%SDK%/SharpDetect.E2ETests.Subject.XunitV3.dll";
 
-    [Fact]
-    public async Task Mtp_FilterMatchingNoTests_ReportsNoTestsRan()
+    private static readonly string[] SkipSystemAssemblies = [ .. WellKnownModules.SystemAndTestFrameworksModulePrefixes, "Newtonsoft." ];
+
+    [Theory]
+    [InlineData(MtpRelativePath, "/*/*/*/RaceFact")]
+    [InlineData(VsTestRelativePath, "FullyQualifiedName~RaceFact")]
+    [InlineData(XunitV3RelativePath, "/*/*/*/RaceFact")]
+    [InlineData(XunitV3ConsoleRelativePath, "/*/*/*/RaceFact")]
+    [InlineData(XunitV3MtpOffRelativePath, "/*/*/*/RaceFact")]
+    [InlineData(MSTestRelativePath, "FullyQualifiedName~RaceFact")]
+    [InlineData(NUnitRelativePath, "FullyQualifiedName~RaceFact")]
+    public Task DetectedRunner_RaceFact_Detects_Race(string relativePath, string filter)
+        => RunAndAssert(relativePath, filter, expectRace: true);
+
+    [Theory]
+    [InlineData(MtpRelativePath, "/*/*/*/CleanFact")]
+    [InlineData(VsTestRelativePath, "FullyQualifiedName~CleanFact")]
+    [InlineData(XunitV3RelativePath, "/*/*/*/CleanFact")]
+    [InlineData(XunitV3ConsoleRelativePath, "/*/*/*/CleanFact")]
+    [InlineData(XunitV3MtpOffRelativePath, "/*/*/*/CleanFact")]
+    [InlineData(MSTestRelativePath, "FullyQualifiedName~CleanFact")]
+    [InlineData(NUnitRelativePath, "FullyQualifiedName~CleanFact")]
+    public Task DetectedRunner_CleanFact_Detects_No_Race(string relativePath, string filter)
+        => RunAndAssert(relativePath, filter, expectRace: false);
+
+    [Theory]
+    [InlineData(MtpRelativePath, "/*/*/*/NoSuchFact")]
+    [InlineData(XunitV3RelativePath, "/*/*/*/NoSuchFact")]
+    [InlineData(MSTestRelativePath, "FullyQualifiedName~NoSuchFact")]
+    [InlineData(NUnitRelativePath, "FullyQualifiedName~NoSuchFact")]
+    public async Task Mtp_FilterMatchingNoTests_ReportsNoTestsRan(string relativePath, string filter)
     {
         // Arrange
         using var services = E2ETestBuilder
             .ForSubject(subjectArgs: string.Empty)
             .WithCustomTarget(
-                relativeAssemblyPath: MtpRelativePath,
+                relativeAssemblyPath: relativePath,
                 kind: TargetKind.TestAssembly,
-                test: new TestTargetConfigurationArgs(runner: TestRunner.Mtp, filter: "/*/*/*/NoSuchFact"))
+                test: new TestTargetConfigurationArgs(runner: TestRunner.Mtp, filter: filter))
             .WithTestPlugin(typeof(TestFastTrackPlugin).FullName!)
             .WithPluginConfiguration(new { SkipInstrumentationForAssemblies = SkipSystemAssemblies })
             .Build("net10.0", testOutput, TestPluginAdditionalData.CreateWithFieldsAccessInstrumentationEnabled());
@@ -62,13 +88,30 @@ public class TestProjectIntegrationTests(ITestOutputHelper testOutput)
         Assert.Equal(AnalysisGapKind.NoTestsRan, gap.Kind);
     }
 
-    private Task AssertDetectsRace(string relativePath, TestRunner runner, string filter)
-        => RunAndAssert(relativePath, runner, filter, expectRace: true);
+    [Fact]
+    public async Task Mtp_RunnerRejectingTheCommandLine_ReportsIncompleteTestRun()
+    {
+        // Arrange
+        using var services = E2ETestBuilder
+            .ForSubject(subjectArgs: string.Empty)
+            .WithCustomTarget(
+                relativeAssemblyPath: MtpRelativePath,
+                kind: TargetKind.TestAssembly,
+                test: new TestTargetConfigurationArgs(additionalRunnerArgs: ["--no-such-option"]))
+            .WithTestPlugin(typeof(TestFastTrackPlugin).FullName!)
+            .WithPluginConfiguration(new { SkipInstrumentationForAssemblies = SkipSystemAssemblies })
+            .Build("net10.0", testOutput, TestPluginAdditionalData.CreateWithFieldsAccessInstrumentationEnabled());
+        var analysisWorker = services.GetRequiredService<IAnalysisWorker>();
 
-    private Task AssertDoesNotDetectRace(string relativePath, TestRunner runner, string filter)
-        => RunAndAssert(relativePath, runner, filter, expectRace: false);
+        // Act
+        var outcome = await analysisWorker.ExecuteAsync(CancellationToken.None);
 
-    private async Task RunAndAssert(string relativePath, TestRunner runner, string filter, bool expectRace)
+        // Assert
+        var gap = Assert.Single(outcome.Gaps);
+        Assert.Equal(AnalysisGapKind.TestRunNotCompleted, gap.Kind);
+    }
+
+    private async Task RunAndAssert(string relativePath, string filter, bool expectRace)
     {
         var additionalData = TestPluginAdditionalData.CreateWithFieldsAccessInstrumentationEnabled();
         using var services = E2ETestBuilder
@@ -76,7 +119,7 @@ public class TestProjectIntegrationTests(ITestOutputHelper testOutput)
             .WithCustomTarget(
                 relativeAssemblyPath: relativePath,
                 kind: TargetKind.TestAssembly,
-                test: new TestTargetConfigurationArgs(runner: runner, filter: filter))
+                test: new TestTargetConfigurationArgs(filter: filter))
             .WithTestPlugin(typeof(TestFastTrackPlugin).FullName!)
             .WithPluginConfiguration(new { SkipInstrumentationForAssemblies = SkipSystemAssemblies })
             .Build("net10.0", testOutput, additionalData);

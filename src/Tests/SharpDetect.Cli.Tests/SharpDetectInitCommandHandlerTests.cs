@@ -87,6 +87,9 @@ public class SharpDetectInitCommandHandlerTests
                     "Microsoft.",
                     "xunit.",
                     "nunit.",
+                    "NUnit3.",
+                    "MSTest.",
+                    "MSTestAdapter.",
                     "TUnit."
                   ]
                 },
@@ -117,6 +120,23 @@ public class SharpDetectInitCommandHandlerTests
             .ReplaceLineEndings();
 
         Assert.Equal(expectedTemplate, actualTemplate);
+    }
+
+    [Fact]
+    public void Init_WithTestFlagAndNoRunner_LeavesTheRunnerToDetection()
+    {
+        var actualTemplate =
+            new InitCommandHandler(
+                outputFile: "TestConfig.json",
+                new AnalysisOptions(
+                    PluginNameOrTypeFullName: "TestPlugin",
+                    TargetPath: "TestTarget.dll",
+                    IsTest: true))
+            .CreateTemplateConfigurationJson();
+
+        var arguments = CommandDeserializer.DeserializeCommandArguments<RunCommandArgs>(actualTemplate);
+        Assert.DoesNotContain("\"Runner\"", actualTemplate);
+        Assert.Null(arguments.Target.Test!.Runner);
     }
 
     [Fact]

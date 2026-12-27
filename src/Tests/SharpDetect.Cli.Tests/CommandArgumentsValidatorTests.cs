@@ -102,6 +102,21 @@ public class CommandArgumentsValidatorTests
         Assert.Contains("\"Test\" is only applicable", message);
     }
 
+    [Theory]
+    [InlineData(TestRunner.Mtp, true)]
+    [InlineData(TestRunner.VsTest, false)]
+    [InlineData(null, false)]
+    public void Validate_MtpRunnerForVsTestAssembly_IsRejected(TestRunner? runner, bool isRejected)
+    {
+        var message = Validate(BuildArguments(
+            target: new TargetConfigurationArgs(
+                path: ExistingAssembly,
+                kind: TargetKind.TestAssembly,
+                test: new TestTargetConfigurationArgs(runner: runner))));
+
+        Assert.Equal(isRejected, message.Contains("cannot run its tests by itself"));
+    }
+
     [Fact]
     public void Validate_NonExistentStandardInputRedirectionFile_IsRejected()
     {
