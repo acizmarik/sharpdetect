@@ -10,6 +10,7 @@ public static class ConcurrentCollectionMethodDescriptors
     private const string ConcurrentQueueTypeName = "System.Collections.Concurrent.ConcurrentQueue`1";
     private const string ConcurrentStackTypeName = "System.Collections.Concurrent.ConcurrentStack`1";
     private const string ConcurrentBagTypeName = "System.Collections.Concurrent.ConcurrentBag`1";
+    private const string SingleReaderQueueTypeName = "System.Collections.Concurrent.SingleProducerSingleConsumerQueue`1";
 
     private static ArgumentTypeDescriptor T => Sig.TypeParameter(0);
 
@@ -24,6 +25,9 @@ public static class ConcurrentCollectionMethodDescriptors
         yield return CreateStore(ConcurrentBagTypeName, "Add", DeclaringAssemblies.CollectionsConcurrent);
         yield return CreateLoad(ConcurrentBagTypeName, "TryTake", DeclaringAssemblies.CollectionsConcurrent);
         yield return CreateLoad(ConcurrentBagTypeName, "TryPeek", DeclaringAssemblies.CollectionsConcurrent);
+        yield return CreateStore(SingleReaderQueueTypeName, "Enqueue", DeclaringAssemblies.ThreadingChannels);
+        yield return CreateLoad(SingleReaderQueueTypeName, "TryDequeue", DeclaringAssemblies.ThreadingChannels);
+        yield return CreateLoad(SingleReaderQueueTypeName, "TryPeek", DeclaringAssemblies.ThreadingChannels);
     }
 
     private static MethodDescriptor CreateStore(

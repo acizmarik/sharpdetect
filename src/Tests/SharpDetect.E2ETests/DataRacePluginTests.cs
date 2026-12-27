@@ -935,6 +935,11 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Channel_SingleReader_PublishThenRead(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Channel_SingleReader_PublishThenRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public Task NoDataRace_Channel_Bounded_PublishThenRead(string sdk, string plugin)
         => AssertDoesNotDetectDataRace("Test_NoDataRace_Channel_Bounded_PublishThenRead", sdk, plugin);
 

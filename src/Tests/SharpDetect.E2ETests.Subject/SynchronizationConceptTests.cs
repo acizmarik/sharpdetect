@@ -226,6 +226,14 @@ public static partial class Program
             () => _ = SpinUntilTaken<DataRace>(channel.Reader.TryRead).Test_DataRace_ValueType_InstanceProperty);
     }
 
+    public static void Test_NoDataRace_Channel_SingleReader_PublishThenRead()
+    {
+        var channel = Channel.CreateUnbounded<DataRace>(new UnboundedChannelOptions { SingleReader = true });
+        RunConcurrently(
+            () => channel.Writer.TryWrite(new DataRace { Test_DataRace_ValueType_InstanceProperty = 42 }),
+            () => _ = SpinUntilTaken<DataRace>(channel.Reader.TryRead).Test_DataRace_ValueType_InstanceProperty);
+    }
+
     public static void Test_NoDataRace_Channel_Bounded_PublishThenRead()
     {
         var channel = Channel.CreateBounded<DataRace>(capacity: 1);

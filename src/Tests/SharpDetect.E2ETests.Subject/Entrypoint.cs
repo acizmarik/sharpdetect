@@ -1291,6 +1291,9 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_NoDataRace_Channel_PublishThenRead):
                     Test_NoDataRace_Channel_PublishThenRead();
                     break;
+                case nameof(Test_NoDataRace_Channel_SingleReader_PublishThenRead):
+                    Test_NoDataRace_Channel_SingleReader_PublishThenRead();
+                    break;
                 case nameof(Test_NoDataRace_Channel_Bounded_PublishThenRead):
                     Test_NoDataRace_Channel_Bounded_PublishThenRead();
                     break;
