@@ -109,6 +109,21 @@ public class DeadlockPluginTests(ITestOutputHelper testOutput)
     }
 
     [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task DeadlockPlugin_CanDetectDeadlockAfterReentrantMonitorExit(string sdk)
+        => CanDetectDeadlock("Test_Deadlock_AfterReentrantMonitorExit", sdk);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task DeadlockPlugin_CanDetectDeadlockAfterMonitorWaitInReentrantLock(string sdk)
+        => CanDetectDeadlock("Test_Deadlock_AfterMonitorWaitInReentrantLock", sdk);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task DeadlockPlugin_CanDetectDeadlockAfterReaderWriterLockSlimDowngrade(string sdk)
+        => CanDetectDeadlock("Test_Deadlock_AfterReaderWriterLockSlimDowngrade", sdk);
+
+    [Theory]
     [MemberData(nameof(SdkVersions.Net10Only), MemberType = typeof(SdkVersions))]
     public async Task DeadlockPlugin_CanRenderReport(string sdk)
     {

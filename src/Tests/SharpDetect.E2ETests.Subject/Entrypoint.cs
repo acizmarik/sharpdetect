@@ -727,6 +727,15 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_Deadlock_ThreeThreadLockCycle):
                     Test_Deadlock_ThreeThreadLockCycle();
                     break;
+                case nameof(Test_Deadlock_AfterReentrantMonitorExit):
+                    Test_Deadlock_AfterReentrantMonitorExit();
+                    break;
+                case nameof(Test_Deadlock_AfterMonitorWaitInReentrantLock):
+                    Test_Deadlock_AfterMonitorWaitInReentrantLock();
+                    break;
+                case nameof(Test_Deadlock_AfterReaderWriterLockSlimDowngrade):
+                    Test_Deadlock_AfterReaderWriterLockSlimDowngrade();
+                    break;
                 case nameof(Test_DataRace_ReferenceType_Static_ReadWriteRace):
                     Test_DataRace_ReferenceType_Static_ReadWriteRace();
                     break;
