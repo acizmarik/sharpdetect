@@ -16,7 +16,8 @@ public static class SynchronizationMethodDescriptors
             .Concat(SignalMethodDescriptors.GetAllMethods())
             .Concat(ConcurrentDictionaryMethodDescriptors.GetAllMethods())
             .Concat(LazyMethodDescriptors.GetAllMethods())
-            .Concat(ConcurrentCollectionMethodDescriptors.GetAllMethods());
+            .Concat(ConcurrentCollectionMethodDescriptors.GetAllMethods())
+            .Concat(ChannelMethodDescriptors.GetAllMethods());
 
     public static IEnumerable<MethodDescriptor> GetLockMethods()
         => MonitorMethodDescriptors.GetAllMethods()
