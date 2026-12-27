@@ -1596,6 +1596,30 @@ namespace SharpDetect.E2ETests.Subject
             mutex.WaitOne(WaitTimeout);
         }
 
+        public static void Test_NoDeadlock_JoinExitedThreadThatWaitedForLock()
+        {
+            using var threadDestroyed = Mutex.OpenExisting(GetSynchronizationMutexName());
+            var lockObj = new object();
+            var isRunning = false;
+            var thread = new Thread(() =>
+            {
+                Thread.CurrentThread.Name = "TEST_ExitedThread";
+                Volatile.Write(ref isRunning, true);
+                lock (lockObj) { }
+            });
+            thread.IsBackground = true;
+
+            lock (lockObj)
+            {
+                thread.Start();
+                SpinUntil(() => Volatile.Read(ref isRunning) && thread.ThreadState.HasFlag(ThreadState.WaitSleepJoin));
+            }
+
+            if (!threadDestroyed.WaitOne(WaitTimeout))
+                throw new TimeoutException("The analysis did not observe the destruction of the thread.");
+            thread.Join();
+        }
+
         public static void Test_DataRace_ReferenceType_Static_ReadWriteRace()
         {
             DataRace.Test_DataRace_ReferenceType_Static = new object();

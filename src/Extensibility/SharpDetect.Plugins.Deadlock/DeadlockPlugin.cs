@@ -171,6 +171,16 @@ public partial class DeadlockPlugin : PerThreadOrderingPluginBase, IPlugin
         base.Visit(metadata, args);
     }
 
+    protected override void Visit(RecordedEventMetadata metadata, ThreadDestroyRecordedEvent args)
+    {
+        var id = new ProcessThreadId(metadata.Pid, args.ThreadId);
+        _concurrencyContext.RecordThreadDestroyed(id);
+        if (_waitForGraphs.TryGetValue(id.ProcessId, out var graph))
+            graph.ClearThreadWaiting(id);
+
+        base.Visit(metadata, args);
+    }
+
     protected override void Visit(RecordedEventMetadata metadata, StackTraceSnapshotsRecordedEvent args)
     {
         var key = (metadata.Pid, metadata.CommandId!.Value);

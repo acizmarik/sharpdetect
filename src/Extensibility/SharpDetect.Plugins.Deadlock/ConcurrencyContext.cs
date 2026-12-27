@@ -80,6 +80,16 @@ public sealed class ConcurrencyContext
     {
         _threads[id] = new ShadowThreadState();
     }
+
+    public void RecordThreadDestroyed(ProcessThreadId id)
+    {
+        _threads.Remove(id);
+        foreach (var (lockId, ownership) in _lockOwnerships)
+        {
+            if (ownership.Owner == id)
+                _lockOwnerships.Remove(lockId);
+        }
+    }
     
     public void RecordThreadJoinCalled(ProcessThreadId id, ProcessThreadId processJoiningThreadId)
     {
