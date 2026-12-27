@@ -21,7 +21,7 @@ LibIPC::IpqProducer::IpqProducer(
 {
 	if (_handle == nullptr)
 	{
-		LOG_F(FATAL, "Communication library could not create producer");
+		LOG_F(ERROR, "Communication library could not create producer");
 		throw std::runtime_error("Could not obtain write access to IPC event queue.");
 	}
 

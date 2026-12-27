@@ -5,8 +5,11 @@
 #include "unknwn.h"
 #include <algorithm>
 #include <atomic>
+#include <exception>
 #include <memory>
 #include <utility>
+
+#include "../lib/loguru/loguru.hpp"
 
 namespace LibProfiler
 {
@@ -63,9 +66,14 @@ namespace LibProfiler
                 return CLASS_E_NOAGGREGATION;
             }
 
-            _ptr = new TInstance(_arg);
-            if (_ptr == nullptr)
+            try
             {
+                _ptr = new TInstance(_arg);
+            }
+            catch (const std::exception& e)
+            {
+                LOG_F(ERROR, "Could not create profiler: %s", e.what());
+                *ppvObject = nullptr;
                 return E_FAIL;
             }
 

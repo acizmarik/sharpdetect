@@ -17,8 +17,7 @@ internal static partial class LinuxSemaphoreInterop
         const int openOrCreateFlag = 0x40;
         const uint mode = 0x1B6;
         var handle = SemaphoreOpen(name, openOrCreateFlag, mode, initialCount);
-        // Note: sem_open does not return 0 but rather -1 on failure
-        if (handle != new IntPtr(-1))
+        if (handle != IntPtr.Zero)
             return handle;
         
         ThrowInteropFailed();

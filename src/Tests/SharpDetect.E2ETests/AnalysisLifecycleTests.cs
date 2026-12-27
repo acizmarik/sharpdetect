@@ -23,6 +23,9 @@ public class AnalysisLifecycleTests(ITestOutputHelper testOutput)
     // Keep in sync with Program.WaitingForInterruptThreadName in SharpDetect.E2ETests.Subject
     private const string WaitingForInterruptThreadName = "WaitingForInterrupt";
 
+    // Linux rejects the inner slashes, Windows rejects the backslash
+    private const string InvalidSemaphoreName = @"/no/such\semaphore";
+
     [Theory]
     [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
     public async Task AnalysisFailure_TerminatesTarget(string sdk)
@@ -100,6 +103,41 @@ public class AnalysisLifecycleTests(ITestOutputHelper testOutput)
         // Assert
         var gap = Assert.Single(outcome.Gaps);
         Assert.Equal(AnalysisGapKind.ProfilerNotAttached, gap.Kind);
+    }
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public async Task ProfilerCannotOpenSemaphore_TargetRunsWithoutProfiler(string sdk)
+    {
+        // Arrange
+        var workingDirectory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var completionFile = Path.Combine(workingDirectory.FullName, "completed");
+            var profilerConfigurationFile = Path.Combine(workingDirectory.FullName, "configuration.json");
+            using var services = E2ETestBuilder
+                .ForSubject("Test_Lifecycle_CreatesCompletionFile")
+                .WithPlugin<TestPerThreadOrderingPlugin>()
+                .WithTargetEnvironmentVariables(
+                    new KeyValuePair<string, string>("SHARPDETECT_COMPLETION_FILE", completionFile),
+                    new KeyValuePair<string, string>("SharpDetect_CONFIGURATION_PATH", profilerConfigurationFile))
+                .Build(sdk, testOutput);
+            var configuration = services.GetRequiredService<IPlugin>().ProfilerConfiguration;
+            (configuration with { SharedMemorySemaphoreName = InvalidSemaphoreName }).SerializeToFile(profilerConfigurationFile);
+            var analysisWorker = services.GetRequiredService<IAnalysisWorker>();
+
+            // Act
+            var outcome = await analysisWorker.ExecuteAsync(CancellationToken.None);
+
+            // Assert
+            var gap = Assert.Single(outcome.Gaps);
+            Assert.Equal(AnalysisGapKind.ProfilerNotAttached, gap.Kind);
+            Assert.True(File.Exists(completionFile), "The target did not run to completion.");
+        }
+        finally
+        {
+            workingDirectory.Delete(recursive: true);
+        }
     }
 
     [Theory]

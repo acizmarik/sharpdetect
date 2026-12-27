@@ -22,7 +22,7 @@ LibIPC::Client::Client(
 	auto const ipqPathStringPointer = std::getenv("SharpDetect_IPQ_PATH");
 	if (ipqPathStringPointer == nullptr)
 	{
-		LOG_F(FATAL, "Could not obtain path to IPQ library.");
+		LOG_F(ERROR, "Could not obtain path to IPQ library.");
 		throw std::runtime_error("Error while configuring memory mapped file.");
 	}
 	auto const ipqPath = std::string(ipqPathStringPointer);
@@ -53,7 +53,7 @@ LibIPC::Client::Client(
 	const INT registrationResult = _library->RegisterProcess(registrationQueue.name, registrationQueue.file, static_cast<INT>(registrationQueue.size), currentPid);
 	if (registrationResult != 0)
 	{
-		LOG_F(FATAL, "Communication library could not register process %d (error %d).", currentPid, registrationResult);
+		LOG_F(ERROR, "Communication library could not register process %d (error %d).", currentPid, registrationResult);
 		throw std::runtime_error("Could not register process with IPC registration table.");
 	}
 

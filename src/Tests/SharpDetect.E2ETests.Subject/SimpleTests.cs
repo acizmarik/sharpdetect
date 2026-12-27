@@ -3583,6 +3583,11 @@ namespace SharpDetect.E2ETests.Subject
             Thread.Sleep(TimeSpan.FromMinutes(1));
         }
 
+        public static void Test_Lifecycle_CreatesCompletionFile()
+        {
+            File.Create(Environment.GetEnvironmentVariable("SHARPDETECT_COMPLETION_FILE")!).Dispose();
+        }
+
         public static void Test_Lifecycle_KillsItself()
         {
             System.Diagnostics.Process.GetCurrentProcess().Kill();
