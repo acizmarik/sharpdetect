@@ -1188,6 +1188,12 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_NoDataRace_WaitAny_AbandonedMutex_WaiterStillOrdered):
                     Test_NoDataRace_WaitAny_AbandonedMutex_WaiterStillOrdered();
                     break;
+                case nameof(Test_NoDataRace_NestedLambda_CachedDelegate):
+                    Test_NoDataRace_NestedLambda_CachedDelegate();
+                    break;
+                case nameof(Test_DataRace_CapturedDelegate_WriteWriteRace):
+                    Test_DataRace_CapturedDelegate_WriteWriteRace();
+                    break;
             }
 
             // Disposables

@@ -11,6 +11,7 @@ namespace SharpDetect.Plugins.DataRace.Common;
 
 public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logger)
 {
+    private const string LambdaCacheFieldNamePrefix = "<>9__";
     private readonly record struct ResolvedFieldInfo(FieldDef FieldDef, FieldFlags Flags);
     private readonly Dictionary<FieldDefOrRef, ResolvedFieldInfo?> _resolvedFields = [];
     private TypeRef? _threadStaticAttributeTypeRef;
@@ -74,7 +75,7 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
         FieldFlags.IsThreadStatic |
         FieldFlags.IsAsyncStateMachineInternalField |
         FieldFlags.IsTaskOrContinuationInternalField |
-        FieldFlags.IsStaticDelegateType;
+        FieldFlags.IsCompilerGeneratedDelegateCache;
 
     public static bool ShouldExcludeFromAnalysis(
         FieldFlags flags,
@@ -100,7 +101,7 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
             flags |= FieldFlags.IsTaskOrContinuationInternalField;
 
         if (IsFieldDelegateCacheInCompilerGeneratedType(fieldDef))
-            flags |= FieldFlags.IsStaticDelegateType;
+            flags |= FieldFlags.IsCompilerGeneratedDelegateCache;
 
         return flags;
     }
@@ -164,13 +165,15 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
     private bool IsFieldDelegateCacheInCompilerGeneratedType(FieldDef fieldDef)
     {
         var declaringType = fieldDef.DeclaringType;
-        if (!fieldDef.IsStatic ||
-            fieldDef.IsInitOnly ||
+        if (fieldDef.IsInitOnly ||
             !declaringType.IsNested ||
             declaringType.HasInterfaces)
         {
             return false;
         }
+
+        if (!fieldDef.IsStatic && !IsLambdaCacheField(fieldDef))
+            return false;
 
         if (!HasCompilerGeneratedAttribute(declaringType, fieldDef.Module))
             return false;
@@ -189,6 +192,11 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
         }
 
         return false;
+    }
+
+    private static bool IsLambdaCacheField(FieldDef fieldDef)
+    {
+        return fieldDef.Name.String.StartsWith(LambdaCacheFieldNamePrefix, StringComparison.Ordinal);
     }
 }
 
