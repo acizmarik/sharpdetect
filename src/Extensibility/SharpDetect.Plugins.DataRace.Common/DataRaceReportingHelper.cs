@@ -15,17 +15,17 @@ public abstract class DataRaceReportingHelper
     private readonly SummaryBuilder _reporter;
     private readonly IMetadataContext _metadataContext;
     private readonly ISymbolResolver _symbolResolver;
-    private readonly List<DataRaceInfo> _detectedRaces;
+    private readonly RaceAggregator _detectedRaces;
     private readonly DataRaceSuppressor _suppressor;
 
-    protected int RaceOccurrenceCount => _detectedRaces.Count;
+    protected long RaceOccurrenceCount => _detectedRaces.OccurrenceCount;
 
     protected DataRaceReportingHelper(
         SummaryBuilder reporter,
         IMetadataContext metadataContext,
         ISymbolResolver symbolResolver,
         string reportCategory,
-        List<DataRaceInfo> detectedRaces,
+        RaceAggregator detectedRaces,
         DataRaceSuppressor suppressor)
     {
         _reporter = reporter;
@@ -61,7 +61,7 @@ public abstract class DataRaceReportingHelper
 
     private (int RaceCount, int FieldCount) PrepareViolationDiagnostics()
     {
-        if (_detectedRaces.Count == 0)
+        if (_detectedRaces.OccurrenceCount == 0)
         {
             _reporter.SetTitle($"No data races detected{FormatSuppressedSuffix()}");
             _reporter.SetDescription(_suppressor.RaceCount == 0
@@ -70,7 +70,7 @@ public abstract class DataRaceReportingHelper
             return (0, 0);
         }
 
-        var (races, fieldCount) = Rank([.. RaceAggregator.Aggregate(_detectedRaces).Select(Resolve)]);
+        var (races, fieldCount) = Rank([.. _detectedRaces.GetGroups().Select(Resolve)]);
 
         _reporter.SetTitle($"{GetViolationTitle(races.Count, fieldCount)}{FormatSuppressedSuffix()}");
         _reporter.SetDescription(races.Count == RaceOccurrenceCount
@@ -172,8 +172,8 @@ public abstract class DataRaceReportingHelper
             group.OccurrenceCount == 1 ? "1 occurrence" : $"{group.OccurrenceCount} occurrences"
         };
 
-        if (group.ObjectIds.Length > 0)
-            parts.Add(group.ObjectIds.Length == 1 ? "1 object" : $"{group.ObjectIds.Length} objects");
+        if (group.ObjectCount > 0)
+            parts.Add(group.ObjectCount == 1 ? "1 object" : $"{group.ObjectCount} objects");
 
         parts.Add(group.FieldId.FieldDef.IsStatic ? "static field" : "instance field");
 
