@@ -33,7 +33,7 @@ LibIPC::LaneRegistry::LaneRegistry(const std::size_t eventQueueMaxBytes) :
 	constexpr std::size_t expectedProducerThreads = 8;
 	constexpr std::size_t minimumLaneCapacity = 256 * 1024;
 	_laneCapacity = std::bit_floor(std::max(eventQueueMaxBytes / expectedProducerThreads, minimumLaneCapacity));
-	LOG_F(INFO, "Event buffer cap: %zu bytes (%zu bytes per producer lane).", eventQueueMaxBytes, _laneCapacity);
+	LOG_F(INFO, "Event buffer capacity: %zu bytes per producer lane.", _laneCapacity);
 }
 
 LibIPC::EventLane& LibIPC::LaneRegistry::GetOrCreate()

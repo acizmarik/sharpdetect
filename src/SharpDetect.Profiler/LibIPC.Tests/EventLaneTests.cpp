@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "doctest.h"
@@ -141,4 +142,104 @@ TEST_CASE("EventLane MarkClosed is observable but does not affect draining")
 	CHECK(Consume(lane) == "ab");
 	CHECK(lane.IsEmpty());
 	CHECK(lane.IsClosed());
+}
+
+TEST_CASE("EventLane starts over once drained and hands the whole buffer out again")
+{
+	constexpr auto capacity = 4 * EventLane::StartOverThreshold;
+	EventLane lane(capacity);
+	const std::string payload(1000, 'x');
+	constexpr auto recordSize = EventLane::RecordHeaderSize + 1000;
+	constexpr auto recordsToThreshold = EventLane::StartOverThreshold / recordSize + 1;
+	UINT64 sequence = 0;
+	for (std::size_t i = 0; i < recordsToThreshold; ++i)
+	{
+		lane.Write(i, payload.data(), payload.size());
+		REQUIRE(lane.TryPeekSequence(sequence));
+		Consume(lane);
+	}
+
+	const std::string first = "first";
+	lane.Write(1000, first.data(), first.size());
+
+	CHECK_FALSE(lane.HasSpaceFor(capacity - EventLane::StartOverThreshold));
+	CHECK_FALSE(lane.IsEmpty());
+	REQUIRE(lane.TryPeekSequence(sequence));
+	CHECK(sequence == 1000);
+	CHECK(Consume(lane) == first);
+	CHECK(lane.IsEmpty());
+	CHECK(lane.HasSpaceFor(capacity - EventLane::RecordHeaderSize));
+}
+
+TEST_CASE("EventLane does not start over while records are pending")
+{
+	constexpr auto capacity = 4 * EventLane::StartOverThreshold;
+	EventLane lane(capacity);
+	const std::string payload(1000, 'x');
+	constexpr auto recordSize = EventLane::RecordHeaderSize + 1000;
+	std::size_t written = 0;
+	while (lane.HasSpaceFor(payload.size()))
+	{
+		lane.Write(written++, payload.data(), payload.size());
+		REQUIRE(written <= capacity / recordSize);
+	}
+	CHECK(written == capacity / recordSize);
+
+	for (std::size_t i = 0; i < written; ++i)
+	{
+		UINT64 sequence = 0;
+		REQUIRE(lane.TryPeekSequence(sequence));
+		CHECK(sequence == i);
+		CHECK(Consume(lane) == payload);
+	}
+	CHECK(lane.IsEmpty());
+}
+
+TEST_CASE("EventLane accepts a record larger than the part before the start over position")
+{
+	constexpr auto capacity = 4 * EventLane::StartOverThreshold;
+	EventLane lane(capacity);
+	const std::string primer(EventLane::StartOverThreshold, 'p');
+	UINT64 sequence = 0;
+	lane.Write(0, primer.data(), primer.size());
+	REQUIRE(lane.TryPeekSequence(sequence));
+	Consume(lane);
+
+	const std::string large(capacity - EventLane::RecordHeaderSize, 'l');
+	REQUIRE(lane.HasSpaceFor(large.size()));
+	lane.Write(1, large.data(), large.size());
+	REQUIRE(lane.TryPeekSequence(sequence));
+	CHECK(sequence == 1);
+	CHECK(Consume(lane) == large);
+}
+
+TEST_CASE("EventLane hands records over between threads while starting over")
+{
+	constexpr UINT64 count = 50000;
+	const auto createPayload = [](const UINT64 i) { return std::string(1 + i % 997, static_cast<char>('a' + i % 26)); };
+	EventLane lane(2 * EventLane::StartOverThreshold);
+	std::thread producer([&lane, &createPayload]
+	{
+		for (UINT64 i = 0; i < count; ++i)
+		{
+			const auto payload = createPayload(i);
+			while (!lane.HasSpaceFor(payload.size()))
+				std::this_thread::yield();
+			lane.Write(i, payload.data(), payload.size());
+		}
+	});
+
+	auto mismatches = 0;
+	for (UINT64 i = 0; i < count; ++i)
+	{
+		UINT64 sequence = 0;
+		while (!lane.TryPeekSequence(sequence))
+			std::this_thread::yield();
+		if (sequence != i || Consume(lane) != createPayload(i))
+			++mismatches;
+	}
+	producer.join();
+
+	CHECK(mismatches == 0);
+	CHECK(lane.IsEmpty());
 }
