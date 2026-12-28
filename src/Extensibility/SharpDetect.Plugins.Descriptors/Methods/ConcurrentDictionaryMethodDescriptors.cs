@@ -8,13 +8,17 @@ namespace SharpDetect.Plugins.Descriptors.Methods;
 public static class ConcurrentDictionaryMethodDescriptors
 {
     private const string ConcurrentDictionaryTypeName = "System.Collections.Concurrent.ConcurrentDictionary`2";
+    private const string TablesTypeName = ConcurrentDictionaryTypeName + "+Tables";
     private const string FuncTypeName = "System.Func`2";
     private const string Func3TypeName = "System.Func`3";
 
     private static ArgumentTypeDescriptor TKey => Sig.TypeParameter(0);
     private static ArgumentTypeDescriptor TValue => Sig.TypeParameter(1);
+    private static ArgumentTypeDescriptor TArg => Sig.MethodTypeParameter(0);
+    private static ArgumentTypeDescriptor Tables => Sig.Generic(TablesTypeName, TKey, TValue);
+    private static ArgumentTypeDescriptor HashCode => Sig.Nullable(Sig.Int32);
     private static ArgumentTypeDescriptor ValueFactory => Sig.Generic(FuncTypeName, TKey, TValue);
-    private static ArgumentTypeDescriptor UpdateFactory => Sig.Generic(Func3TypeName, TKey, TValue, TValue);
+    private static ArgumentTypeDescriptor ValueFactoryWithArgument => Sig.Generic(Func3TypeName, TKey, TArg, TValue);
 
     private static readonly MethodDescriptor[] AllMethods =
     [
@@ -34,28 +38,40 @@ public static class ConcurrentDictionaryMethodDescriptors
                 .CaptureThis();
         }
 
-        yield return CreateStore(ConcurrentDictionary("TryAdd"), Sig.Boolean, TKey, TValue);
-        yield return CreateStore(ConcurrentDictionary("set_Item"), Sig.Void, TKey, TValue);
-        yield return CreateLoad(ConcurrentDictionary("get_Item"), RecordedEventType.ValuePublicationLoad, TKey);
-        yield return CreateLoad(ConcurrentDictionary("GetOrAdd"), RecordedEventType.ValuePublicationMaybeStoreLoad, TKey, TValue);
-        yield return CreateLoad(ConcurrentDictionary("GetOrAdd"), RecordedEventType.ValuePublicationMaybeStoreLoad, TKey, ValueFactory);
+        // Other threads can observe a value before the public method that stored it returns
+        yield return CreateStore(ConcurrentDictionary("TryAddInternal"), Tables, TKey, HashCode, TValue, Sig.Boolean, Sig.Boolean, Sig.ByRef(TValue));
+        yield return CreateReplace(ConcurrentDictionary("TryUpdateInternal"), Tables, TKey, HashCode, TValue, TValue);
+        yield return CreateLoad(ConcurrentDictionary("get_Item"), TKey);
+        yield return CreateLoad(ConcurrentDictionary("GetOrAdd"), TKey, TValue);
+        yield return CreateLoad(ConcurrentDictionary("GetOrAdd"), TKey, ValueFactory);
+        yield return CreateLoad(ConcurrentDictionary("GetOrAdd").GenericParameters(1), TKey, ValueFactoryWithArgument, TArg);
         yield return CreateLoadByRef(ConcurrentDictionary("TryGetValue"));
         yield return CreateLoadByRef(ConcurrentDictionary("TryRemove"));
-        yield return CreateStore(ConcurrentDictionary("TryUpdate"), Sig.Boolean, TKey, TValue, TValue);
-        yield return CreateLoad(ConcurrentDictionary("AddOrUpdate"), RecordedEventType.ValuePublicationStoreLoad, TKey, TValue, UpdateFactory);
-        yield return CreateLoad(ConcurrentDictionary("AddOrUpdate"), RecordedEventType.ValuePublicationStoreLoad, TKey, ValueFactory, UpdateFactory);
     }
 
-    // (TKey key, TValue value, ...): the stored value is the second parameter.
+    // (Tables tables, TKey key, int? hashcode, TValue value, ...): the stored value is the fourth parameter.
     private static MethodDescriptor CreateStore(
         MethodDescriptorBuilder method,
-        ArgumentTypeDescriptor returnType,
         params ArgumentTypeDescriptor[] parameterTypes)
     {
         return method
             .Parameters(parameterTypes)
-            .Returns(returnType)
-            .CaptureParameter(1, Capture.Reference)
+            .Returns(Sig.Boolean)
+            .CaptureParameter(3, Capture.Reference)
+            .OnEnter(RecordedEventType.ValuePublicationStore)
+            .Build();
+    }
+
+    // The replaced value is the fifth parameter. The stored value may reference it.
+    private static MethodDescriptor CreateReplace(
+        MethodDescriptorBuilder method,
+        params ArgumentTypeDescriptor[] parameterTypes)
+    {
+        return method
+            .Parameters(parameterTypes)
+            .Returns(Sig.Boolean)
+            .CaptureParameter(3, Capture.Reference)
+            .CaptureParameter(4, Capture.Reference)
             .OnEnter(RecordedEventType.ValuePublicationStore)
             .Build();
     }
@@ -63,7 +79,6 @@ public static class ConcurrentDictionaryMethodDescriptors
     // The loaded value is the return value.
     private static MethodDescriptor CreateLoad(
         MethodDescriptorBuilder method,
-        RecordedEventType exitInterpretation,
         params ArgumentTypeDescriptor[] parameterTypes)
     {
         return method
@@ -71,7 +86,7 @@ public static class ConcurrentDictionaryMethodDescriptors
             .Returns(TValue)
             .CaptureReturnValue(Capture.Reference)
             .OnEnter(RecordedEventType.ValuePublicationContainerEnter)
-            .OnExit(exitInterpretation)
+            .OnExit(RecordedEventType.ValuePublicationLoad)
             .Build();
     }
 

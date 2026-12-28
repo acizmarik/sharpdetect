@@ -141,7 +141,6 @@ public enum RecordedEventType : ushort
     /* Value publication */
     ValuePublicationStore = 220,
     ValuePublicationLoad = 221,
-    ValuePublicationStoreLoad = 222,
     ValuePublicationLoadByRef = 223,
     ValuePublicationMaybeStoreLoad = 224,
     ValuePublicationContainerEnter = 225,

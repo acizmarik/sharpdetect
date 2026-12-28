@@ -7,6 +7,5 @@ public enum ValuePublicationKind
 {
     Store,
     Load,
-    StoreLoad,
     MaybeStoreLoad
 }

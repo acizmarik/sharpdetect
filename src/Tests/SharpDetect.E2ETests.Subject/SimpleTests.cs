@@ -1940,6 +1940,97 @@ namespace SharpDetect.E2ETests.Subject
                 });
         }
 
+        private const int ContendedKeysCount = 30_000;
+
+        public static void Test_NoDataRace_ConcurrentDictionaryContendedGetOrAdd()
+        {
+            var dictionary = new ConcurrentDictionary<int, DataRace>();
+            ReadContendedValues(key => dictionary.GetOrAdd(key, new DataRace { Test_DataRace_ValueType_InstanceProperty = 42 }));
+        }
+
+        public static void Test_NoDataRace_ConcurrentDictionaryContendedGetOrAddFactory()
+        {
+            var dictionary = new ConcurrentDictionary<int, DataRace>();
+            ReadContendedValues(key => dictionary.GetOrAdd(key, _ => new DataRace { Test_DataRace_ValueType_InstanceProperty = 42 }));
+        }
+
+        public static void Test_NoDataRace_ConcurrentDictionaryContendedGetOrAddFactoryWithArgument()
+        {
+            var dictionary = new ConcurrentDictionary<int, DataRace>();
+            ReadContendedValues(key => dictionary.GetOrAdd(
+                key,
+                (_, value) => new DataRace { Test_DataRace_ValueType_InstanceProperty = value },
+                42));
+        }
+
+        private static void ReadContendedValues(Func<int, DataRace> getOrAdd)
+        {
+            void ReadAll()
+            {
+                for (var key = 0; key < ContendedKeysCount; key++)
+                    _ = getOrAdd(key).Test_DataRace_ValueType_InstanceProperty;
+            }
+
+            RunConcurrently(ReadAll, ReadAll, ReadAll, ReadAll);
+        }
+
+        public static void Test_DataRace_ConcurrentDictionaryGetOrAddPostPublicationWrite()
+        {
+            var dictionary = new ConcurrentDictionary<int, DataRace>();
+            var instance = dictionary.GetOrAdd(1, _ => new DataRace { Test_DataRace_ValueType_InstanceProperty = 1 });
+            RunConcurrently(
+                () => instance.Test_DataRace_ValueType_InstanceProperty = 99,
+                () =>
+                {
+                    var published = dictionary.GetOrAdd(1, _ => new DataRace());
+                    _ = published.Test_DataRace_ValueType_InstanceProperty;
+                });
+        }
+
+        public static void Test_NoDataRace_ConcurrentDictionaryAddOrUpdateKeepsReplacedValue()
+        {
+            var dictionary = new ConcurrentDictionary<int, object>();
+            void AddOrUpdate() => dictionary.AddOrUpdate(
+                1,
+                _ => new DataRace { Test_DataRace_ValueType_InstanceProperty = 42 },
+                (_, replaced) => new[] { replaced });
+
+            // Enumeration takes no locks and is not modelled, so waiting does not order the threads
+            void WaitForValue(Func<object, bool> predicate)
+            {
+                if (!SpinWait.SpinUntil(() => dictionary.Any(pair => predicate(pair.Value)), WaitTimeout))
+                    throw new TimeoutException("The expected value was never stored.");
+            }
+
+            RunConcurrently(
+                AddOrUpdate,
+                () =>
+                {
+                    WaitForValue(value => value is DataRace);
+                    AddOrUpdate();
+                },
+                () =>
+                {
+                    WaitForValue(value => value is object[]);
+                    var replaced = (DataRace)((object[])dictionary[1])[0];
+                    _ = replaced.Test_DataRace_ValueType_InstanceProperty;
+                });
+        }
+
+        public static void Test_DataRace_ConcurrentDictionaryAddOrUpdateReplacedValueWrite()
+        {
+            var dictionary = new ConcurrentDictionary<int, object>();
+            var instance = new DataRace { Test_DataRace_ValueType_InstanceProperty = 1 };
+            dictionary[1] = instance;
+            RunConcurrently(
+                () => instance.Test_DataRace_ValueType_InstanceProperty = 99,
+                () =>
+                {
+                    var updated = (object[])dictionary.AddOrUpdate(1, _ => new object(), (_, replaced) => new[] { replaced });
+                    _ = ((DataRace)updated[0]).Test_DataRace_ValueType_InstanceProperty;
+                });
+        }
+
         public static void Test_NoDataRace_ConcurrentDictionaryMissingKeyThrows()
         {
             var dictionary = new ConcurrentDictionary<int, DataRace>();
@@ -2839,8 +2930,21 @@ namespace SharpDetect.E2ETests.Subject
         public static void Test_ConcurrentDictionaryMethods_AddOrUpdate()
         {
             var dictionary = new ConcurrentDictionary<int, object>();
-            _ = dictionary.AddOrUpdate(1, new object(), (_, existing) => existing);
-            _ = dictionary.AddOrUpdate(1, _ => new object(), (_, existing) => existing);
+            // The first round adds the values, the second one replaces them
+            for (var round = 0; round < 2; round++)
+            {
+                _ = dictionary.AddOrUpdate(1, new object(), (_, _) => new object());
+                _ = dictionary.AddOrUpdate(2, _ => new object(), (_, _) => new object());
+                _ = dictionary.AddOrUpdate(3, (_, argument) => argument, (_, _, argument) => argument, new object());
+            }
+        }
+
+        public static void Test_ConcurrentDictionaryMethods_GetOrAdd()
+        {
+            var dictionary = new ConcurrentDictionary<int, object>();
+            _ = dictionary.GetOrAdd(1, new object());
+            _ = dictionary.GetOrAdd(2, _ => new object());
+            _ = dictionary.GetOrAdd(3, (_, argument) => argument, new object());
         }
 
         public static void Test_NoDataRace_GenericType_Static_DifferentInstantiations_WriteWrite_NoRace()

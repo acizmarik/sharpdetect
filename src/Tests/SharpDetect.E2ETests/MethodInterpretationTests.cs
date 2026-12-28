@@ -1074,7 +1074,7 @@ public class MethodInterpretationTests(ITestOutputHelper testOutput)
     [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
     public async Task MethodInterpretation_ConcurrentDictionary_Store(string sdk)
     {
-        // TryAdd, set_Item and TryUpdate each publish through a method-enter store hook
+        // TryAdd, set_Item and TryUpdate each publish the value they store
         await AssertPublishesDistinctValues(
             "Test_ConcurrentDictionaryMethods_Store",
             RecordedEventType.ValuePublicationStore,
@@ -1096,13 +1096,49 @@ public class MethodInterpretationTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
-    public async Task MethodInterpretation_ConcurrentDictionary_AddOrUpdate(string sdk)
+    public async Task MethodInterpretation_ConcurrentDictionary_AddOrUpdate_Store(string sdk)
     {
-        // Both AddOrUpdate overloads return the resulting value, so they publish and observe it
+        // Each overload publishes the value it adds and the value it replaces it with
         await AssertPublishesDistinctValues(
             "Test_ConcurrentDictionaryMethods_AddOrUpdate",
-            RecordedEventType.ValuePublicationStoreLoad,
-            expectedCount: 1,
+            RecordedEventType.ValuePublicationStore,
+            expectedCount: 6,
+            sdk);
+    }
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public async Task MethodInterpretation_ConcurrentDictionary_AddOrUpdate_Load(string sdk)
+    {
+        // Each overload observes the value it replaces
+        await AssertPublishesDistinctValues(
+            "Test_ConcurrentDictionaryMethods_AddOrUpdate",
+            RecordedEventType.ValuePublicationLoad,
+            expectedCount: 3,
+            sdk);
+    }
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public async Task MethodInterpretation_ConcurrentDictionary_GetOrAdd_Store(string sdk)
+    {
+        // Each overload publishes the value it adds before the value becomes visible to other threads
+        await AssertPublishesDistinctValues(
+            "Test_ConcurrentDictionaryMethods_GetOrAdd",
+            RecordedEventType.ValuePublicationStore,
+            expectedCount: 3,
+            sdk);
+    }
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public async Task MethodInterpretation_ConcurrentDictionary_GetOrAdd_Load(string sdk)
+    {
+        // Each overload observes the value it returns
+        await AssertPublishesDistinctValues(
+            "Test_ConcurrentDictionaryMethods_GetOrAdd",
+            RecordedEventType.ValuePublicationLoad,
+            expectedCount: 3,
             sdk);
     }
 
