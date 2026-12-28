@@ -30,7 +30,7 @@ LibIPC::IpqLibrary::IpqLibrary(const std::string& libraryPath) :
 	_moduleHandle = LibProfiler::PAL_LoadLibrary(libraryPath);
 	if (_moduleHandle == nullptr)
 	{
-		LOG_F(FATAL, "Could not load %s.", libraryPath.c_str());
+		LOG_F(ERROR, "Could not load %s.", libraryPath.c_str());
 		throw std::runtime_error("Error while loading communication library.");
 	}
 
@@ -52,7 +52,7 @@ LibIPC::IpqLibrary::IpqLibrary(const std::string& libraryPath) :
 		_consumerDequeueTimeout == nullptr ||
 		_freeMemory == nullptr)
 	{
-		LOG_F(FATAL, "Communication library does not contain expected symbols.");
+		LOG_F(ERROR, "Communication library does not contain expected symbols.");
 		throw std::runtime_error("Incompatibility issue while loading communication library symbols.");
 	}
 }

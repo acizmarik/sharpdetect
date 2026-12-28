@@ -16,6 +16,7 @@ namespace SharpDetect.E2ETests.Utils;
 public sealed class TestDeadlockPlugin : DeadlockPlugin
 {
     public event Action<(RecordedEventMetadata Metadata, StackTraceSnapshotsRecordedEvent Args)>? StackTraceSnapshotsCreated;
+    public event Action<string>? ThreadDestroyed;
     
     public TestDeadlockPlugin(
         IModuleBindContext moduleBindContext,
@@ -39,6 +40,13 @@ public sealed class TestDeadlockPlugin : DeadlockPlugin
             logger)
     {
         
+    }
+
+    protected override void Visit(RecordedEventMetadata metadata, ThreadDestroyRecordedEvent args)
+    {
+        base.Visit(metadata, args);
+        if (FindThreadName(new ProcessThreadId(metadata.Pid, args.ThreadId)) is { } threadName)
+            ThreadDestroyed?.Invoke(threadName);
     }
 
     protected override void Visit(RecordedEventMetadata metadata, StackTraceSnapshotsRecordedEvent args)

@@ -9,7 +9,23 @@ namespace SharpDetect.InterProcessQueue.Tests;
 public class InterProcessSemaphoreTests : IDisposable
 {
     private const string SemaphoreName = "/SharpDetect_IPQ_Semaphore_Tests";
+
+    // Linux rejects the inner slashes, Windows rejects the backslash
+    private const string InvalidSemaphoreName = @"/no/such\semaphore";
     private bool _disposed;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InterProcessSemaphore_CreateOrOpen_InvalidName_ThrowsWithErrorCode(bool isOwner)
+    {
+        // Act
+        var exception = Record.Exception(() => InterProcessSemaphore.CreateOrOpen(InvalidSemaphoreName, isOwner));
+
+        // Assert
+        Assert.NotNull(exception);
+        Assert.Matches("Error = [1-9][0-9]*$", exception.Message);
+    }
 
     [Fact]
     public void InterProcessSemaphore_CreateOrOpen_AsOwner_Succeeds()

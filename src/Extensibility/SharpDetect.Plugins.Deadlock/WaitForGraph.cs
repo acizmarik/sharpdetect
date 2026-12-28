@@ -9,7 +9,7 @@ namespace SharpDetect.Plugins.Deadlock;
 internal sealed class WaitForGraph
 {
     public readonly uint ProcessId;
-    private readonly Dictionary<ProcessThreadId, ProcessThreadId?> _edges = [];
+    private readonly Dictionary<ProcessThreadId, ProcessThreadId> _edges = [];
     private readonly Dictionary<ProcessThreadId, WaitInfo> _waitInfo = [];
 
     public WaitForGraph(uint processId)
@@ -24,15 +24,13 @@ internal sealed class WaitForGraph
     
     public void SetThreadWaiting(ProcessThreadId processThreadId, ProcessThreadId waitingFor, WaitInfo waitInfo)
     {
-        EnsureThreadExists(waitingFor);
-        
         _edges[processThreadId] = waitingFor;
         _waitInfo[processThreadId] = waitInfo;
     }
     
     public void ClearThreadWaiting(ProcessThreadId processThreadId)
     {
-        _edges[processThreadId] = null;
+        _edges.Remove(processThreadId);
         _waitInfo.Remove(processThreadId);
     }
     
@@ -63,7 +61,7 @@ internal sealed class WaitForGraph
         state.Stack.Push(node);
         state.OnStack.Add(node);
 
-        if (_edges.GetValueOrDefault(node) is { } successor)
+        if (_edges.TryGetValue(node, out var successor))
         {
             if (!state.Indices.TryGetValue(successor, out var index))
             {
@@ -98,15 +96,10 @@ internal sealed class WaitForGraph
         do
         {
             builder.Add(current);
-            current = _edges[current]!.Value;
+            current = _edges[current];
         } while (current != start);
 
         return builder.MoveToImmutable();
-    }
-    
-    private void EnsureThreadExists(ProcessThreadId processThreadId)
-    {
-        _edges.TryAdd(processThreadId, null);
     }
 }
 

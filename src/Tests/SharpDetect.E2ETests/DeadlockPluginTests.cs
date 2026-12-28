@@ -109,6 +109,50 @@ public class DeadlockPluginTests(ITestOutputHelper testOutput)
     }
 
     [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task DeadlockPlugin_CanDetectDeadlockAfterReentrantMonitorExit(string sdk)
+        => CanDetectDeadlock("Test_Deadlock_AfterReentrantMonitorExit", sdk);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task DeadlockPlugin_CanDetectDeadlockAfterMonitorWaitInReentrantLock(string sdk)
+        => CanDetectDeadlock("Test_Deadlock_AfterMonitorWaitInReentrantLock", sdk);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task DeadlockPlugin_CanDetectDeadlockAfterReaderWriterLockSlimDowngrade(string sdk)
+        => CanDetectDeadlock("Test_Deadlock_AfterReaderWriterLockSlimDowngrade", sdk);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public async Task DeadlockPlugin_JoinExitedThreadThatWaitedForLock_IsNotADeadlock(string sdk)
+    {
+        // Arrange
+        var mutexName = $"SharpDetect_E2E_Deadlock_{Guid.NewGuid():N}";
+        using var services = E2ETestBuilder
+            .ForSubject("Test_NoDeadlock_JoinExitedThreadThatWaitedForLock")
+            .WithPlugin<TestDeadlockPlugin>()
+            .WithTargetEnvironmentVariables(new KeyValuePair<string, string>("SHARPDETECT_DEADLOCK_MUTEX", mutexName))
+            .Build(sdk, testOutput);
+        using var mutex = new Mutex(initiallyOwned: true, mutexName);
+        var plugin = services.GetRequiredService<TestDeadlockPlugin>();
+        var analysisWorker = services.GetRequiredService<IAnalysisWorker>();
+        plugin.ThreadDestroyed += threadName =>
+        {
+            if (threadName.EndsWith("(TEST_ExitedThread)"))
+                mutex.ReleaseMutex();
+        };
+
+        // Execute
+        var outcome = await analysisWorker.ExecuteAsync(CancellationToken.None);
+        var report = plugin.CreateDiagnostics().GetAllReports().FirstOrDefault();
+
+        // Assert
+        Assert.Empty(outcome.Gaps);
+        Assert.Null(report);
+    }
+
+    [Theory]
     [MemberData(nameof(SdkVersions.Net10Only), MemberType = typeof(SdkVersions))]
     public async Task DeadlockPlugin_CanRenderReport(string sdk)
     {

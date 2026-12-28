@@ -1533,6 +1533,93 @@ namespace SharpDetect.E2ETests.Subject
             mutex.WaitOne(WaitTimeout);
         }
 
+        public static void Test_Deadlock_AfterReentrantMonitorExit()
+        {
+            RunInOppositeLockOrder(new object(), new object(), (outer, inner, bothHoldOuter) =>
+            {
+                lock (outer)
+                {
+                    lock (outer) { }
+                    bothHoldOuter.SignalAndWait();
+                    lock (inner) { }
+                }
+            });
+        }
+
+        public static void Test_Deadlock_AfterMonitorWaitInReentrantLock()
+        {
+            RunInOppositeLockOrder(new object(), new object(), (outer, inner, bothHoldOuter) =>
+            {
+                lock (outer)
+                {
+                    lock (outer)
+                    {
+                        Monitor.Wait(outer, millisecondsTimeout: 1);
+                    }
+                    bothHoldOuter.SignalAndWait();
+                    lock (inner) { }
+                }
+            });
+        }
+
+        public static void Test_Deadlock_AfterReaderWriterLockSlimDowngrade()
+        {
+            RunInOppositeLockOrder(new ReaderWriterLockSlim(), new ReaderWriterLockSlim(), (outer, inner, bothHoldOuter) =>
+            {
+                outer.EnterUpgradeableReadLock();
+                outer.EnterWriteLock();
+                outer.ExitWriteLock();
+                bothHoldOuter.SignalAndWait();
+                inner.EnterWriteLock();
+            });
+        }
+
+        private static void RunInOppositeLockOrder<TLock>(TLock first, TLock second, Action<TLock, TLock, Barrier> body)
+        {
+            using var mutex = Mutex.OpenExisting(GetSynchronizationMutexName());
+            var bothHoldOuter = new Barrier(participantCount: 2);
+            var thread1 = new Thread(() =>
+            {
+                Thread.CurrentThread.Name = "TEST_Thread1";
+                body(first, second, bothHoldOuter);
+            });
+            var thread2 = new Thread(() =>
+            {
+                Thread.CurrentThread.Name = "TEST_Thread2";
+                body(second, first, bothHoldOuter);
+            });
+
+            thread1.IsBackground = true;
+            thread2.IsBackground = true;
+            thread1.Start();
+            thread2.Start();
+            mutex.WaitOne(WaitTimeout);
+        }
+
+        public static void Test_NoDeadlock_JoinExitedThreadThatWaitedForLock()
+        {
+            using var threadDestroyed = Mutex.OpenExisting(GetSynchronizationMutexName());
+            var lockObj = new object();
+            var isRunning = false;
+            var thread = new Thread(() =>
+            {
+                Thread.CurrentThread.Name = "TEST_ExitedThread";
+                Volatile.Write(ref isRunning, true);
+                lock (lockObj) { }
+            });
+            thread.IsBackground = true;
+
+            lock (lockObj)
+            {
+                thread.Start();
+                SpinUntil(() => Volatile.Read(ref isRunning) && thread.ThreadState.HasFlag(ThreadState.WaitSleepJoin));
+            }
+
+            if (!threadDestroyed.WaitOne(WaitTimeout))
+                throw new TimeoutException("The analysis did not observe the destruction of the thread.");
+            thread.Join();
+        }
+
         public static void Test_DataRace_ReferenceType_Static_ReadWriteRace()
         {
             DataRace.Test_DataRace_ReferenceType_Static = new object();
@@ -3494,6 +3581,11 @@ namespace SharpDetect.E2ETests.Subject
         public static void Test_Lifecycle_RunsUntilKilled()
         {
             Thread.Sleep(TimeSpan.FromMinutes(1));
+        }
+
+        public static void Test_Lifecycle_CreatesCompletionFile()
+        {
+            File.Create(Environment.GetEnvironmentVariable("SHARPDETECT_COMPLETION_FILE")!).Dispose();
         }
 
         public static void Test_Lifecycle_KillsItself()
