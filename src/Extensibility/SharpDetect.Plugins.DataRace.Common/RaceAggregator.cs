@@ -1,7 +1,6 @@
 // Copyright 2026 Andrej Čižmárik and Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Collections.Immutable;
 using SharpDetect.Core.Plugins;
 
 namespace SharpDetect.Plugins.DataRace.Common;
@@ -9,8 +8,8 @@ namespace SharpDetect.Plugins.DataRace.Common;
 public sealed record RaceGroup(
     RaceKey Key,
     DataRaceInfo Representative,
-    int OccurrenceCount,
-    ImmutableArray<ProcessTrackedObjectId> ObjectIds,
+    long OccurrenceCount,
+    int ObjectCount,
     bool BothOrderingsObserved)
 {
     public AccessInfo Earlier => Representative.LastAccess;
@@ -18,38 +17,38 @@ public sealed record RaceGroup(
     public FieldId FieldId => Key.FieldId;
 }
 
-public static class RaceAggregator
+public sealed class RaceAggregator
 {
-    public static IReadOnlyList<RaceGroup> Aggregate(IEnumerable<DataRaceInfo> races)
+    private readonly Dictionary<RaceKey, Accumulator> _accumulators = [];
+    private readonly List<RaceKey> _order = [];
+
+    public long OccurrenceCount { get; private set; }
+
+    public void Add(DataRaceInfo race)
     {
-        var accumulators = new Dictionary<RaceKey, Accumulator>();
-        var order = new List<RaceKey>();
+        var earlier = RaceSite.From(race.LastAccess);
+        var later = RaceSite.From(race.CurrentAccess);
+        var key = RaceKey.Create(race.FieldId, earlier, later);
 
-        foreach (var race in races)
+        if (!_accumulators.TryGetValue(key, out var accumulator))
         {
-            var earlier = RaceSite.From(race.LastAccess);
-            var later = RaceSite.From(race.CurrentAccess);
-            var key = RaceKey.Create(race.FieldId, earlier, later);
-
-            if (!accumulators.TryGetValue(key, out var accumulator))
-            {
-                accumulator = new Accumulator(race);
-                accumulators.Add(key, accumulator);
-                order.Add(key);
-            }
-
-            accumulator.Add(race, isReversed: earlier.CompareTo(later) > 0);
+            accumulator = new Accumulator(race);
+            _accumulators.Add(key, accumulator);
+            _order.Add(key);
         }
 
-        return [.. order.Select(key => accumulators[key].ToGroup(key))];
+        accumulator.Add(race.ObjectId, isReversed: earlier.CompareTo(later) > 0);
+        OccurrenceCount++;
     }
+
+    public IReadOnlyList<RaceGroup> GetGroups()
+        => [.. _order.Select(key => _accumulators[key].ToGroup(key))];
 
     private sealed class Accumulator
     {
         private readonly DataRaceInfo _representative;
         private readonly HashSet<ProcessTrackedObjectId> _objectIds = [];
-        private readonly List<ProcessTrackedObjectId> _orderedObjectIds = [];
-        private int _occurrences;
+        private long _occurrences;
         private bool _sawForward;
         private bool _sawReversed;
 
@@ -58,7 +57,7 @@ public static class RaceAggregator
             _representative = representative;
         }
 
-        public void Add(DataRaceInfo race, bool isReversed)
+        public void Add(ProcessTrackedObjectId? objectId, bool isReversed)
         {
             _occurrences++;
 
@@ -67,15 +66,15 @@ public static class RaceAggregator
             else
                 _sawForward = true;
 
-            if (race.ObjectId is { } objectId && _objectIds.Add(objectId))
-                _orderedObjectIds.Add(objectId);
+            if (objectId is { } id)
+                _objectIds.Add(id);
         }
 
         public RaceGroup ToGroup(RaceKey key) => new(
             Key: key,
             Representative: _representative,
             OccurrenceCount: _occurrences,
-            ObjectIds: [.. _orderedObjectIds],
+            ObjectCount: _objectIds.Count,
             BothOrderingsObserved: _sawForward && _sawReversed);
     }
 }

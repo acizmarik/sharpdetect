@@ -31,7 +31,7 @@ public partial class FastTrackPlugin : PerThreadOrderingPluginBase, IPlugin
     private readonly FastTrackPluginConfiguration _pluginConfiguration;
     private readonly DataRaceSuppressor _suppressor;
     private readonly HashSet<FieldId> _reportedRacyFields = [];
-    private readonly List<DataRaceInfo> _detectedRaces = [];
+    private readonly RaceAggregator _detectedRaces = new();
     private readonly HashSet<ProcessThreadId> _trackedThreads = [];
     private readonly Dictionary<ProcessTrackedObjectId, ProcessThreadId> _startingThreads = [];
 

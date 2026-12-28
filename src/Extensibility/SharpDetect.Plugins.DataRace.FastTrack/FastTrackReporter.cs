@@ -27,7 +27,7 @@ public partial class FastTrackPlugin
             Core.Metadata.IMetadataContext metadataContext,
             Core.Metadata.ISymbolResolver symbolResolver,
             string reportCategory,
-            List<DataRaceInfo> detectedRaces,
+            RaceAggregator detectedRaces,
             DataRaceSuppressor suppressor,
             FastTrackDetector detector)
             : base(reporter, metadataContext, symbolResolver, reportCategory, detectedRaces, suppressor)

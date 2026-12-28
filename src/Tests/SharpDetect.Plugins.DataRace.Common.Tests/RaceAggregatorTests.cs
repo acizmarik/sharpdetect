@@ -1,6 +1,7 @@
 // Copyright 2026 Andrej Čižmárik and Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using dnlib.DotNet;
 using SharpDetect.Core.Events.Profiler;
@@ -34,7 +35,7 @@ public class RaceAggregatorTests
             .Select(_ => CreateRace(_field, objectId: 1))
             .ToArray();
 
-        var groups = RaceAggregator.Aggregate(races);
+        var groups = Aggregate(races);
 
         var group = Assert.Single(groups);
         Assert.Equal(12, group.OccurrenceCount);
@@ -51,7 +52,7 @@ public class RaceAggregatorTests
             CreateRace(_field, objectId: 1, laterAccessType: AccessType.Read)
         ];
 
-        var groups = RaceAggregator.Aggregate(races);
+        var groups = Aggregate(races);
 
         Assert.Equal(races.Length, groups.Sum(group => group.OccurrenceCount));
     }
@@ -74,7 +75,7 @@ public class RaceAggregatorTests
             earlierAccessType: AccessType.Read,
             laterAccessType: AccessType.Write);
 
-        var groups = RaceAggregator.Aggregate([forward, reversed]);
+        var groups = Aggregate([forward, reversed]);
 
         var group = Assert.Single(groups);
         Assert.Equal(2, group.OccurrenceCount);
@@ -84,7 +85,7 @@ public class RaceAggregatorTests
     [Fact]
     public void Aggregate_RaceAlwaysObservedInOneDirection_DoesNotClaimBothOrderings()
     {
-        var groups = RaceAggregator.Aggregate(
+        var groups = Aggregate(
         [
             CreateRace(_field, objectId: 1),
             CreateRace(_field, objectId: 2),
@@ -110,7 +111,7 @@ public class RaceAggregatorTests
             earlierAccessType: AccessType.Write,
             laterAccessType: AccessType.Write);
 
-        var groups = RaceAggregator.Aggregate([readWrite, writeWrite]);
+        var groups = Aggregate([readWrite, writeWrite]);
 
         Assert.Equal(2, groups.Count);
     }
@@ -121,7 +122,7 @@ public class RaceAggregatorTests
         var viaFirstCaller = CreateRace(_field, objectId: 1, callerToken: 0x06000100);
         var viaSecondCaller = CreateRace(_field, objectId: 1, callerToken: 0x06000200);
 
-        var groups = RaceAggregator.Aggregate([viaFirstCaller, viaSecondCaller]);
+        var groups = Aggregate([viaFirstCaller, viaSecondCaller]);
 
         Assert.Equal(2, groups.Count);
     }
@@ -132,7 +133,7 @@ public class RaceAggregatorTests
         var inFirstModule = CreateRace(_field, objectId: 1, earlierModuleId: 1);
         var inSecondModule = CreateRace(_field, objectId: 1, earlierModuleId: 2);
 
-        var groups = RaceAggregator.Aggregate([inFirstModule, inSecondModule]);
+        var groups = Aggregate([inFirstModule, inSecondModule]);
 
         Assert.Equal(2, groups.Count);
     }
@@ -140,7 +141,7 @@ public class RaceAggregatorTests
     [Fact]
     public void Aggregate_DifferentFields_StayDistinct()
     {
-        var groups = RaceAggregator.Aggregate(
+        var groups = Aggregate(
         [
             CreateRace(_field, objectId: 1),
             CreateRace(_otherField, objectId: 1)
@@ -150,9 +151,9 @@ public class RaceAggregatorTests
     }
 
     [Fact]
-    public void Aggregate_AccumulatesDistinctObjectIds()
+    public void Aggregate_CountsDistinctObjects()
     {
-        var groups = RaceAggregator.Aggregate(
+        var groups = Aggregate(
         [
             CreateRace(_field, objectId: 7),
             CreateRace(_field, objectId: 8),
@@ -161,23 +162,23 @@ public class RaceAggregatorTests
 
         var group = Assert.Single(groups);
         Assert.Equal(3, group.OccurrenceCount);
-        Assert.Equal(2, group.ObjectIds.Length);
+        Assert.Equal(2, group.ObjectCount);
     }
 
     [Fact]
-    public void Aggregate_StaticField_HasNoObjectIds()
+    public void Aggregate_StaticField_HasNoObjects()
     {
-        var groups = RaceAggregator.Aggregate([CreateRace(_field, objectId: null)]);
+        var groups = Aggregate([CreateRace(_field, objectId: null)]);
 
         var group = Assert.Single(groups);
-        Assert.Empty(group.ObjectIds);
+        Assert.Equal(0, group.ObjectCount);
     }
 
     [Fact]
     public void Aggregate_RepresentativeIsTheFirstObservedOccurrence()
     {
         var baseTime = new DateTime(2026, 8, 1, 10, 0, 0, DateTimeKind.Utc);
-        var groups = RaceAggregator.Aggregate(
+        var groups = Aggregate(
         [
             CreateRace(_field, objectId: 1, timestamp: baseTime),
             CreateRace(_field, objectId: 1, timestamp: baseTime.AddSeconds(10)),
@@ -186,6 +187,55 @@ public class RaceAggregatorTests
 
         var group = Assert.Single(groups);
         Assert.Equal(baseTime, group.Representative.Timestamp);
+    }
+
+    [Fact]
+    public void GetGroups_IncludesRacesAddedAfterPreviousCall()
+    {
+        var aggregator = new RaceAggregator();
+        aggregator.Add(CreateRace(_field, objectId: 1));
+        var before = aggregator.GetGroups();
+
+        aggregator.Add(CreateRace(_field, objectId: 2));
+        aggregator.Add(CreateRace(_otherField, objectId: 1));
+
+        Assert.Equal(1, Assert.Single(before).OccurrenceCount);
+        Assert.Equal([2L, 1L], aggregator.GetGroups().Select(group => group.OccurrenceCount));
+        Assert.Equal(3, aggregator.OccurrenceCount);
+    }
+
+    [Fact]
+    public void Add_RepeatedOccurrence_IsNotRetained()
+    {
+        var aggregator = new RaceAggregator();
+        var first = AddRace(aggregator);
+        var repeated = AddRace(aggregator);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.True(first.Race.IsAlive);
+        Assert.False(repeated.Race.IsAlive);
+        Assert.False(repeated.Access.IsAlive);
+        Assert.Equal(2, aggregator.OccurrenceCount);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private (WeakReference Race, WeakReference Access) AddRace(RaceAggregator aggregator)
+    {
+        var race = CreateRace(_field, objectId: 1);
+        aggregator.Add(race);
+        return (new WeakReference(race), new WeakReference(race.CurrentAccess));
+    }
+
+    private static IReadOnlyList<RaceGroup> Aggregate(IEnumerable<DataRaceInfo> races)
+    {
+        var aggregator = new RaceAggregator();
+        foreach (var race in races)
+            aggregator.Add(race);
+
+        return aggregator.GetGroups();
     }
 
     private FieldId CreateField(string name)
