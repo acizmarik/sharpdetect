@@ -745,6 +745,9 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_DataRace_CrossAssembly_Static_ReadWriteRace):
                     Test_DataRace_CrossAssembly_Static_ReadWriteRace();
                     break;
+                case nameof(Test_DataRace_CrossAssembly_ChildProcessWithOwnAssemblyCopies):
+                    Test_DataRace_CrossAssembly_ChildProcessWithOwnAssemblyCopies();
+                    break;
                 case nameof(Test_DataRace_GenericSelfReference_Instance_ReadWriteRace):
                     Test_DataRace_GenericSelfReference_Instance_ReadWriteRace();
                     break;
