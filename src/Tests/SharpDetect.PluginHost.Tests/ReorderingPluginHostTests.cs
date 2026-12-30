@@ -18,7 +18,6 @@ public class ReorderingPluginHostTests
     private const uint TReaper = 9;
     private const nuint L1 = 0x1000;
     private const nuint L2 = 0x1001;
-    private const nuint S1 = 0x1800;
     private const nuint Task1 = 0x2000;
     private const nuint Task2 = 0x2001;
     private const nuint Task3 = 0x2002;
@@ -428,398 +427,6 @@ public class ReorderingPluginHostTests
     }
 
     [Fact]
-    public void ReorderingPluginHost_SemaphoreHappyPath_NotDeferred_NotReordered()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 1));
-        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.SemaphoreReleaseResult));
-
-        // Assert
-        Assert.Equal(5, recorder.Dispatched.Count);
-        Assert.All(recorder.Dispatched, e => Assert.Equal(T1, e.Metadata.Tid.Value));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_SemaphoreAcquireExitBeforeReleaseExit_IsDeferred_IsReordered()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // deferred [no permits]
-        host.ProcessEvent(SyncEventBuilder.FieldRead(T2)); // also deferred
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 1)); // wakes T2
-        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.SemaphoreReleaseResult));
-
-        // Assert
-        var kinds = recorder.Dispatched.Select(ClassifyDispatched).ToArray();
-        Assert.Equal(new[]
-        {
-            (T1, RecordedEventType.SemaphoreCreate),
-            (T1, RecordedEventType.SemaphoreAcquire),
-            (T1, RecordedEventType.SemaphoreAcquireResult),
-            (T2, RecordedEventType.SemaphoreAcquire),
-            (T1, RecordedEventType.SemaphoreRelease),
-            (T2, RecordedEventType.SemaphoreAcquireResult),
-            (T2, RecordedEventType.InstanceFieldRead),
-            (T1, RecordedEventType.SemaphoreReleaseResult),
-        }, kinds);
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_SemaphoreMultipleWaiters_DrainInFifoOrder()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act & Assert
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // deferred [1st]
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T3, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T3, RecordedEventType.SemaphoreAcquireResult, true)); // deferred [2nd]
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 1));
-        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.SemaphoreReleaseResult)); // wakes T2
-        var t2AcqIdx = recorder.Dispatched.FindIndex(e => e.Metadata.Tid.Value == T2 && IsSemaphoreAcquireResult(e));
-        var t3AcqIdx = recorder.Dispatched.FindIndex(e => e.Metadata.Tid.Value == T3 && IsSemaphoreAcquireResult(e));
-        Assert.True(t2AcqIdx >= 0, "T2 acquire result should have dispatched after T1 release");
-        Assert.True(t3AcqIdx < 0, "T3 acquire result should still be deferred");
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T2, RecordedEventType.SemaphoreRelease, S1, 1));
-        host.ProcessEvent(SyncEventBuilder.Exit(T2, RecordedEventType.SemaphoreReleaseResult));
-        Assert.Contains(recorder.Dispatched, e => e.Metadata.Tid.Value == T3 && IsSemaphoreAcquireResult(e));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_SemaphoreReleaseWithCount_WakesMultipleWaiters()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 10));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // deferred
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T3, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T3, RecordedEventType.SemaphoreAcquireResult, true)); // deferred
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 2));
-        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.SemaphoreReleaseResult)); // wakes T2 and T3
-
-        // Assert
-        Assert.Contains(recorder.Dispatched, e => e.Metadata.Tid.Value == T2 && IsSemaphoreAcquireResult(e));
-        Assert.Contains(recorder.Dispatched, e => e.Metadata.Tid.Value == T3 && IsSemaphoreAcquireResult(e));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_WaitAsyncImmediateAcquire_ContinuationNotDeferred()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T1, RecordedEventType.SemaphoreWaitAsyncResult, Task1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.TaskJoinStart, Task1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.TaskJoinFinish, true));
-        host.ProcessEvent(SyncEventBuilder.FieldRead(T1));
-
-        // Assert
-        var kinds = recorder.Dispatched.Select(ClassifyDispatched).ToArray();
-        Assert.Equal(new[]
-        {
-            (T1, RecordedEventType.SemaphoreCreate),
-            (T1, RecordedEventType.SemaphoreWaitAsync),
-            (T1, RecordedEventType.SemaphoreWaitAsyncResult),
-            (T1, RecordedEventType.TaskJoinStart),
-            (T1, RecordedEventType.TaskJoinFinish),
-            (T1, RecordedEventType.InstanceFieldRead),
-        }, kinds);
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_WaitAsyncContended_ContinuationDeferredUntilRelease_AndReordered()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T1, RecordedEventType.SemaphoreWaitAsyncResult, Task1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.TaskJoinStart, Task1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.TaskJoinFinish, true)); // T1 consumes the permit
-
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T2, RecordedEventType.SemaphoreWaitAsyncResult, Task2));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T3, RecordedEventType.TaskJoinStart, Task2));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T3, RecordedEventType.TaskJoinFinish, true)); // deferred [no permit]
-        host.ProcessEvent(SyncEventBuilder.FieldRead(T3)); // deferred
-
-        Assert.DoesNotContain(recorder.Dispatched, e => ClassifyDispatched(e) == (T3, RecordedEventType.TaskJoinFinish));
-
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 1)); // wakes T3
-        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.SemaphoreReleaseResult));
-
-        // Assert
-        var releaseIdx = recorder.Dispatched.FindIndex(e => ClassifyDispatched(e) == (T1, RecordedEventType.SemaphoreRelease));
-        var joinIdx = recorder.Dispatched.FindIndex(e => ClassifyDispatched(e) == (T3, RecordedEventType.TaskJoinFinish));
-        var readIdx = recorder.Dispatched.FindIndex(e => ClassifyDispatched(e) == (T3, RecordedEventType.InstanceFieldRead));
-        Assert.True(releaseIdx >= 0);
-        Assert.True(joinIdx > releaseIdx, "continuation must be ordered after the release");
-        Assert.True(readIdx > joinIdx, "protected read must follow the continuation");
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_SyncWaitThroughNestedWaitAsync_AcquiresOnce()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 0, 2));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T1, RecordedEventType.SemaphoreWaitAsyncResult, Task1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T2, RecordedEventType.SemaphoreWaitAsyncResult, Task2));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T3, RecordedEventType.SemaphoreRelease, S1, 2));
-        host.ProcessEvent(SyncEventBuilder.Exit(T3, RecordedEventType.SemaphoreReleaseResult));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.TaskJoinStart, Task2));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.TaskJoinFinish, true));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.FieldRead(T2));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.TaskJoinStart, Task1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.TaskJoinFinish, true));
-        host.ProcessEvent(SyncEventBuilder.FieldRead(T1));
-
-        // Assert
-        Assert.Contains(recorder.Dispatched, e => ClassifyDispatched(e) == (T2, RecordedEventType.InstanceFieldRead));
-        Assert.Contains(recorder.Dispatched, e => ClassifyDispatched(e) == (T1, RecordedEventType.InstanceFieldRead));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_SyncWaitThroughNestedWaitAsync_TimedOut_IsNotDeferred()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 0, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T1, RecordedEventType.SemaphoreWaitAsyncResult, Task1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T2, RecordedEventType.SemaphoreWaitAsyncResult, Task2));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.TaskJoinStart, Task2));
-        host.ProcessEvent(SyncEventBuilder.Exit(T2, RecordedEventType.TaskJoinFinish));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, false));
-        host.ProcessEvent(SyncEventBuilder.FieldRead(T2));
-
-        // Assert
-        Assert.Contains(recorder.Dispatched, e => ClassifyDispatched(e) == (T2, RecordedEventType.InstanceFieldRead));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_WaitAsyncTimedOut_NoAcquire_NoDeadlock()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T1, RecordedEventType.SemaphoreWaitAsyncResult, Task1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.TaskJoinStart, Task1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.TaskJoinFinish, true)); // T1 consumes the permit
-
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T2, RecordedEventType.SemaphoreWaitAsyncResult, Task2));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.TaskJoinStart, Task2));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.TaskJoinFinish, false)); // timed out, not deferred
-
-        Assert.Contains(recorder.Dispatched, e => ClassifyDispatched(e) == (T2, RecordedEventType.TaskJoinFinish));
-
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 1));
-        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.SemaphoreReleaseResult));
-
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T3, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T3, RecordedEventType.SemaphoreWaitAsyncResult, Task3));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T3, RecordedEventType.TaskJoinStart, Task3));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T3, RecordedEventType.TaskJoinFinish, true));
-
-        // Assert
-        Assert.Contains(recorder.Dispatched, e => ClassifyDispatched(e) == (T3, RecordedEventType.TaskJoinFinish));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_WaitAsyncCanceled_NoAcquire_NoDeadlock()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T1, RecordedEventType.SemaphoreWaitAsyncResult, Task1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.TaskJoinStart, Task1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.TaskJoinFinish, true)); // T1 consumes the permit
-
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T2, RecordedEventType.SemaphoreWaitAsyncResult, Task2));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.TaskJoinStart, Task2));
-        host.ProcessEvent(SyncEventBuilder.Unwound(T2, RecordedEventType.TaskJoinFinish)); // canceled, not deferred
-
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 1));
-        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.SemaphoreReleaseResult));
-
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T3, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T3, RecordedEventType.SemaphoreWaitAsyncResult, Task3));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T3, RecordedEventType.TaskJoinStart, Task3));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T3, RecordedEventType.TaskJoinFinish, true));
-
-        // Assert
-        Assert.Contains(recorder.Dispatched, e => ClassifyDispatched(e) == (T3, RecordedEventType.TaskJoinFinish));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_WaitAsyncAcquireAndReleaseOnDifferentThreads_NoResidualPermits()
-    {
-        // Arrange
-        var host = Build(out _, out var logger);
-
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreWaitAsync, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithReturnedTarget(T2, RecordedEventType.SemaphoreWaitAsyncResult, Task1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.TaskJoinStart, Task1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.TaskJoinFinish, true)); // T2 acquires
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T3, RecordedEventType.SemaphoreRelease, S1, 1)); // T3 releases
-        host.ProcessEvent(SyncEventBuilder.Exit(T3, RecordedEventType.SemaphoreReleaseResult));
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.GarbageCollected(T1, S1));
-
-        // Assert
-        Assert.DoesNotContain(logger.Entries, e => e.Message.Contains("residual state"));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_SemaphoreReleaseEnter_WakesWaiter_WithoutReleaseResult()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act & Assert
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // deferred [no permits]
-        host.ProcessEvent(SyncEventBuilder.FieldRead(T2)); // also deferred
-        Assert.DoesNotContain(recorder.Dispatched, e => e.Metadata.Tid.Value == T2 && IsSemaphoreAcquireResult(e));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 1)); // wakes T2; ReleaseResult never arrives
-        Assert.Contains(recorder.Dispatched, e => e.Metadata.Tid.Value == T2 && IsSemaphoreAcquireResult(e));
-        Assert.Contains(recorder.Dispatched, e => ClassifyDispatched(e) == (T2, RecordedEventType.InstanceFieldRead));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_SemaphoreReleaseBeyondCapacity_DoesNotMintPermits()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 0, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true)); // deferred [no permits, 1st waiter]
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // deferred [2nd waiter]
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T3, RecordedEventType.SemaphoreRelease, S1, 5)); // real Release would throw; clamps to 1 permit
-
-        // Assert: only one waiter freed (clamped to capacity), the rest stay deferred
-        Assert.Contains(recorder.Dispatched, e => e.Metadata.Tid.Value == T1 && IsSemaphoreAcquireResult(e));
-        Assert.DoesNotContain(recorder.Dispatched, e => e.Metadata.Tid.Value == T2 && IsSemaphoreAcquireResult(e));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_SemaphoreReleaseCountPartiallyBeyondCapacity_ClampsToHeadroom()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 0, 2));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true)); // deferred [1st waiter]
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // deferred [2nd waiter]
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T3, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T3, RecordedEventType.SemaphoreAcquireResult, true)); // deferred [3rd waiter]
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(TReaper, RecordedEventType.SemaphoreRelease, S1, 5)); // clamps to headroom of 2
-
-        // Assert: exactly the two available permits wake the two FIFO waiters, the third stays deferred
-        Assert.Contains(recorder.Dispatched, e => e.Metadata.Tid.Value == T1 && IsSemaphoreAcquireResult(e));
-        Assert.Contains(recorder.Dispatched, e => e.Metadata.Tid.Value == T2 && IsSemaphoreAcquireResult(e));
-        Assert.DoesNotContain(recorder.Dispatched, e => e.Metadata.Tid.Value == T3 && IsSemaphoreAcquireResult(e));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_FailedSemaphoreTryAcquire_NotDeferred_NotReordered()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreTryAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, false));
-
-        // Assert
-        Assert.Equal(5, recorder.Dispatched.Count);
-        Assert.Equal((T2, RecordedEventType.SemaphoreAcquireResult), ClassifyDispatched(recorder.Dispatched[^1]));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_Semaphore_InitialCountTwo_BothAcquiresSucceedWithoutRelease()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 2, 2));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true));
-        var kinds = recorder.Dispatched.Select(ClassifyDispatched).ToArray();
-        
-        // Assert
-        Assert.Equal(new[]
-        {
-            (T1, RecordedEventType.SemaphoreCreate),
-            (T1, RecordedEventType.SemaphoreAcquire),
-            (T1, RecordedEventType.SemaphoreAcquireResult),
-            (T2, RecordedEventType.SemaphoreAcquire),
-            (T2, RecordedEventType.SemaphoreAcquireResult),
-        }, kinds);
-    }
-
-    [Fact]
     public void ReorderingPluginHost_MonitorWaitReentrancy_RestoresOwnedDepth()
     {
         // Arrange
@@ -961,47 +568,6 @@ public class ReorderingPluginHostTests
     }
 
     [Fact]
-    public void ReorderingPluginHost_ThreadDestroy_PurgesDestroyedFromSemaphoreWaiterQueue()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // deferred
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T3, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T3, RecordedEventType.SemaphoreAcquireResult, true)); // deferred
-        host.ProcessEvent(SyncEventBuilder.ThreadDestroy(T2, TReaper));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 1));
-        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.SemaphoreReleaseResult));
-
-        // Assert
-        Assert.Contains(recorder.Dispatched, e => e.Metadata.Tid.Value == T3 && IsSemaphoreAcquireResult(e));
-        Assert.DoesNotContain(recorder.Dispatched, e => e.Metadata.Tid.Value == T2 && IsSemaphoreAcquireResult(e));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_ThreadDestroy_AbandonedSemaphorePermit_DoesNotAutoRelease()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // deferred
-        host.ProcessEvent(SyncEventBuilder.ThreadDestroy(T1));
-
-        // Assert
-        Assert.DoesNotContain(recorder.Dispatched, e => e.Metadata.Tid.Value == T2 && IsSemaphoreAcquireResult(e));
-    }
-
-    [Fact]
     public void ReorderingPluginHost_ThreadDestroy_OwnedTask_CompletesAndDrainsJoiners()
     {
         // Arrange
@@ -1132,27 +698,6 @@ public class ReorderingPluginHostTests
     }
 
     [Fact]
-    public void ReorderingPluginHost_GarbageCollected_CleanSemaphore_RemovesShadowAndForwardsEvent()
-    {
-        // Arrange
-        var host = Build(out var recorder, out var logger);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetAndCount(T1, RecordedEventType.SemaphoreRelease, S1, 1));
-        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.SemaphoreReleaseResult));
-        Assert.Equal(1, host.ShadowSemaphoreCount);
-        host.ProcessEvent(SyncEventBuilder.GarbageCollected(TReaper, S1));
-
-        // Assert
-        Assert.Equal(0, host.ShadowSemaphoreCount);
-        Assert.Contains(recorder.Dispatched, e => e.EventArgs is GarbageCollectedTrackedObjectsRecordedEvent);
-        Assert.DoesNotContain(logger.Entries, e => e.Level >= LogLevel.Warning);
-    }
-
-    [Fact]
     public void ReorderingPluginHost_GarbageCollected_CleanTask_RemovesShadowAndForwardsEvent()
     {
         // Arrange
@@ -1181,17 +726,14 @@ public class ReorderingPluginHostTests
         host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.LockAcquireResult));
         host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.LockRelease, L1));
         host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.LockReleaseResult));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
         host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.TaskStart, Task1));
         host.ProcessEvent(SyncEventBuilder.Exit(T2, RecordedEventType.TaskComplete));
         Assert.Equal(1, host.ShadowLockCount);
-        Assert.Equal(1, host.ShadowSemaphoreCount);
         Assert.Equal(1, host.ShadowTaskCount);
-        host.ProcessEvent(SyncEventBuilder.GarbageCollected(TReaper, L1, S1, Task1));
+        host.ProcessEvent(SyncEventBuilder.GarbageCollected(TReaper, L1, Task1));
 
         // Assert
         Assert.Equal(0, host.ShadowLockCount);
-        Assert.Equal(0, host.ShadowSemaphoreCount);
         Assert.Equal(0, host.ShadowTaskCount);
     }
 
@@ -1220,24 +762,6 @@ public class ReorderingPluginHostTests
             (T2, RecordedEventType.LockAcquireResult),
             (T2, RecordedEventType.InstanceFieldRead),
         }, t2Events);
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_GarbageCollected_SemaphoreWithWaiters_DrainsWaiters()
-    {
-        // Arrange
-        var host = Build(out var recorder);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 0, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // deferred
-        host.ProcessEvent(SyncEventBuilder.FieldRead(T2)); // also deferred behind T2's BlockedOn
-        host.ProcessEvent(SyncEventBuilder.GarbageCollected(TReaper, S1)); // releaser's exit was never observed
-
-        // Assert
-        Assert.Contains(recorder.Dispatched, e => e.Metadata.Tid.Value == T2 && IsSemaphoreAcquireResult(e));
-        Assert.Contains(recorder.Dispatched, e => ClassifyDispatched(e) == (T2, RecordedEventType.InstanceFieldRead));
     }
 
     [Fact]
@@ -1295,45 +819,6 @@ public class ReorderingPluginHostTests
     }
 
     [Fact]
-    public void ReorderingPluginHost_GarbageCollected_SemaphoreWithOutstandingPermits_NoWarning()
-    {
-        // Arrange
-        var host = Build(out _, out var logger);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.GarbageCollected(TReaper, S1));
-
-        // Assert
-        Assert.Equal(0, host.ShadowSemaphoreCount);
-        Assert.DoesNotContain(logger.Entries, e => e.Message.Contains("garbage collected with residual state"));
-    }
-
-    [Fact]
-    public void ReorderingPluginHost_GarbageCollected_SemaphoreWithBlockedWaiter_LogsWarning()
-    {
-        // Arrange
-        var host = Build(out _, out var logger);
-
-        // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTargetCountAndCapacity(T1, RecordedEventType.SemaphoreCreate, S1, 1, 1));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, true));
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.SemaphoreAcquire, S1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T2, RecordedEventType.SemaphoreAcquireResult, true)); // T2 blocks
-        host.ProcessEvent(SyncEventBuilder.GarbageCollected(TReaper, S1));
-
-        // Assert
-        Assert.Equal(0, host.ShadowSemaphoreCount);
-        Assert.Contains(logger.Entries, e =>
-            e.Level == LogLevel.Warning &&
-            e.Message.Contains("garbage collected with residual state") &&
-            e.Message.Contains("waiters=1"));
-    }
-
-    [Fact]
     public void ReorderingPluginHost_GarbageCollected_TaskNotCompleted_LogsWarning()
     {
         // Arrange
@@ -1355,11 +840,10 @@ public class ReorderingPluginHostTests
         var host = Build(out var recorder, out var logger);
 
         // Act
-        host.ProcessEvent(SyncEventBuilder.GarbageCollected(TReaper, L1, S1, Task1));
+        host.ProcessEvent(SyncEventBuilder.GarbageCollected(TReaper, L1, Task1));
 
         // Assert
         Assert.Equal(0, host.ShadowLockCount);
-        Assert.Equal(0, host.ShadowSemaphoreCount);
         Assert.Equal(0, host.ShadowTaskCount);
         Assert.DoesNotContain(logger.Entries, e => e.Level >= LogLevel.Warning);
         Assert.Contains(recorder.Dispatched, e => e.EventArgs is GarbageCollectedTrackedObjectsRecordedEvent);
@@ -1624,13 +1108,5 @@ public class ReorderingPluginHostTests
         }
     }
 
-    private static bool IsSemaphoreAcquireResult(RecordedEvent e)
-        => e.EventArgs switch
-        {
-            MethodExitRecordedEvent exit =>
-                (RecordedEventType)exit.Interpretation == RecordedEventType.SemaphoreAcquireResult,
-            MethodExitWithArgumentsRecordedEvent exit =>
-                (RecordedEventType)exit.Interpretation == RecordedEventType.SemaphoreAcquireResult,
-            _ => false,
-        };
+
 }

@@ -16,7 +16,7 @@ public class NestedLockOperationFilterPluginHostTests
     private const uint T2 = 2;
     private const nuint Monitor1 = 0x1000;
     private const nuint InternalLock1 = 0x1001;
-    private const nuint Semaphore1 = 0x1800;
+    private const nuint Signal1 = 0x1800;
     private const nuint WaitHandle1 = 0x1900;
 
     private static NestedLockOperationFilterPluginHost Build(out RecordingPluginHost recorder, ushort runtimeMajorVersion = 11)
@@ -232,11 +232,11 @@ public class NestedLockOperationFilterPluginHostTests
         var host = Build(out var recorder);
 
         // Act
-        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SemaphoreTryAcquire, Semaphore1));
+        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.SignalWait, Signal1));
         host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.LockAcquire, Monitor1));
         host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.LockAcquireResult));
         host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.LockRelease, Monitor1));
-        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SemaphoreAcquireResult, success: true));
+        host.ProcessEvent(SyncEventBuilder.ExitWithSuccess(T1, RecordedEventType.SignalWaitResult, success: true));
 
         // Assert
         Assert.Equal(5, recorder.Dispatched.Count);

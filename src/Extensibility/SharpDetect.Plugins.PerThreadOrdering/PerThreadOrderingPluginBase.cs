@@ -35,10 +35,10 @@ public abstract partial class PerThreadOrderingPluginBase : PluginBase
         RegisterSignalBindings();
         RegisterThreadBindings();
         RegisterTaskBindings();
-        RegisterTaskCompositionBindings();
         RegisterAsyncContinuationBindings();
         RegisterFieldAccessBindings();
         RegisterValuePublicationBindings();
+        RegisterCancellationBindings();
         RegisterTypeInitializationBindings();
     }
 
@@ -56,12 +56,6 @@ public abstract partial class PerThreadOrderingPluginBase : PluginBase
 
     protected override void Visit(RecordedEventMetadata metadata, GarbageCollectedTrackedObjectsRecordedEvent args)
     {
-        if (_waitAsyncTaskToSemaphore.Count > 0)
-        {
-            foreach (var objectId in args.RemovedTrackedObjectIds)
-                _waitAsyncTaskToSemaphore.Remove(new ProcessTrackedObjectId(metadata.Pid, objectId));
-        }
-
         if (_waitHandleKinds.Count > 0)
         {
             foreach (var objectId in args.RemovedTrackedObjectIds)
@@ -124,20 +118,6 @@ public abstract partial class PerThreadOrderingPluginBase : PluginBase
             {
                 var signalId = ExtractSynchronizationObjectIdFromFrame(id, frame);
                 RaiseSignalWaitReturned(new(id, args.ModuleId, args.MethodToken, signalId, IsAutoReset: false, IsSuccess: false));
-                break;
-            }
-
-            case RecordedEventType.SignalSetOnReturnResult:
-            {
-                var signalId = ExtractSynchronizationObjectIdFromFrame(id, frame);
-                RaiseSignaled(new(id, args.ModuleId, args.MethodToken, signalId, IsAutoReset: false));
-                break;
-            }
-
-            case RecordedEventType.SemaphoreAcquireResult:
-            {
-                var semaphoreId = ExtractSynchronizationObjectIdFromFrame(id, frame);
-                RaisePermitAcquireReturned(new(id, args.ModuleId, args.MethodToken, semaphoreId, IsSuccess: false));
                 break;
             }
 
@@ -215,9 +195,6 @@ public abstract partial class PerThreadOrderingPluginBase : PluginBase
             case RecordedEventType.TaskJoinFinish:
             {
                 var taskObjectId = new ProcessTrackedObjectId(id.ProcessId, frame.Arguments![0].Value.AsTrackedObject);
-                if (_waitAsyncTaskToSemaphore.Remove(taskObjectId))
-                    break;
-
                 ProcessTaskJoinFinish(id, taskObjectId, TaskJoinOutcome.Threw);
                 break;
             }

@@ -3,6 +3,7 @@
 
 using System.Text.RegularExpressions;
 using SharpDetect.E2ETests.Utils;
+using SharpDetect.Plugins.Descriptors.Methods;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -171,6 +172,37 @@ public class CommandLineTests : IDisposable
             Assert.Equal(reportPath, result.ReportPath);
             Assert.True(File.Exists(reportPath));
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public async Task MethodDescriptors_AreFoundInEveryRuntime(string sdk)
+    {
+        // Arrange
+        var assemblyNames = SynchronizationMethodDescriptors.GetAllMethods()
+            .Select(descriptor => descriptor.DeclaringAssemblyName)
+            .Distinct();
+        var errorFile = Path.Combine(_directory.FullName, "stderr.txt").Replace('\\', '/');
+        var configurationFile = WriteConfiguration(
+            $$"""
+            {
+              "Target": {
+                "Path": "{{CliRunner.GetSubjectPath(sdk).Replace('\\', '/')}}",
+                "Args": [ "Test_LoadAssemblies", "{{string.Join("\", \"", assemblyNames)}}" ],
+                "RedirectInputOutput": { "StderrFilePath": "{{errorFile}}" }
+              },
+              "Analysis": { "PluginName": "FastTrack", "RenderReport": false }
+            }
+            """);
+
+        // Act
+        var result = await CliRunner.RunAsync(["run", configurationFile], _testOutput);
+        var profilerWarnings = await File.ReadAllTextAsync(errorFile);
+        _testOutput.WriteLine(profilerWarnings);
+
+        // Assert
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(profilerWarnings);
     }
 
     [Fact]

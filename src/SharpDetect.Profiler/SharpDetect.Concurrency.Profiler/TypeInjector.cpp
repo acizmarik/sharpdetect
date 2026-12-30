@@ -279,7 +279,8 @@ HRESULT Profiler::TypeInjector::WrapAnalyzedExternMethods(const LibProfiler::Ass
                 versionDescriptor,
                 signatureDescriptor,
                 rewritingDescriptor,
-                declaringAssemblyName] = *methodPtr.get();
+                declaringAssemblyName,
+                isOptional] = *methodPtr.get();
 
             // Method should be marked for wrapper injection in order to continue
             if (!rewritingDescriptor.injectManagedWrapper)
@@ -478,6 +479,36 @@ HRESULT Profiler::TypeInjector::ResolveFieldAccessIntrinsics(
         }
     }
 
+    if (assemblyDef.GetName() == "System.Private.CoreLib")
+    {
+        for (auto&& intrinsic : _fieldAccessIntrinsics)
+        {
+            mdTypeDef typeDef;
+            if (FAILED(moduleDef.FindTypeDef(intrinsic.declaringTypeFullName, &typeDef)))
+                continue;
+
+            mdMethodDef methodDef;
+            auto const signature = SerializeMethodSignatureDescriptor(intrinsic.signatureDescriptor, moduleDef);
+            if (FAILED(moduleDef.FindMethodDef(
+                intrinsic.methodName,
+                signature.data(),
+                signature.size(),
+                typeDef,
+                &methodDef)))
+            {
+                continue;
+            }
+
+            intrinsics.emplace(methodDef, ToFieldAccessIntrinsicKind(intrinsic.interpretation));
+
+            LOG_F(INFO, "Recognized field access intrinsic %s::%s (%d) in module %s.",
+                intrinsic.declaringTypeFullName.c_str(),
+                intrinsic.methodName.c_str(),
+                methodDef,
+                moduleDef.GetName().c_str());
+        }
+    }
+
     if (!intrinsics.empty())
         _rewriteRegistry.AddModuleFieldAccessIntrinsics(moduleDef.GetModuleId(), std::move(intrinsics));
 
@@ -496,7 +527,8 @@ HRESULT Profiler::TypeInjector::ImportCustomRecordedEventTypes(const LibProfiler
             versionDescriptor,
             signatureDescriptor,
             rewritingDescriptor,
-            declaringAssemblyName] = *methodPointer.get();
+            declaringAssemblyName,
+            isOptional] = *methodPointer.get();
 
         if (declaringAssemblyName != assemblyDef.GetName())
             continue;
@@ -505,7 +537,16 @@ HRESULT Profiler::TypeInjector::ImportCustomRecordedEventTypes(const LibProfiler
         mdTypeDef typeDef;
         HRESULT hr = moduleDef.FindTypeDef(declaringTypeFullName, &typeDef);
         if (FAILED(hr))
+        {
+            if (!isOptional)
+            {
+                LOG_F(WARNING, "Could not find type %s in module %s for custom event mapping of method %s.",
+                    declaringTypeFullName.c_str(),
+                    moduleDef.GetName().c_str(),
+                    methodName.c_str());
+            }
             continue;
+        }
 
         // Get method
         mdMethodDef methodDef;
@@ -514,10 +555,13 @@ HRESULT Profiler::TypeInjector::ImportCustomRecordedEventTypes(const LibProfiler
         hr = moduleDef.FindMethodDef(methodName, signaturePointer, signature.size(), typeDef, &methodDef);
         if (FAILED(hr))
         {
-            LOG_F(WARNING, "Could not find method %s::%s in module %s for custom event mapping.",
-                declaringTypeFullName.c_str(),
-                methodName.c_str(),
-                moduleDef.GetName().c_str());
+            if (!isOptional)
+            {
+                LOG_F(WARNING, "Could not find method %s::%s in module %s for custom event mapping.",
+                    declaringTypeFullName.c_str(),
+                    methodName.c_str(),
+                    moduleDef.GetName().c_str());
+            }
             continue;
         }
 

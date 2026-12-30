@@ -42,6 +42,7 @@ public static class ChannelMethodDescriptors
     {
         return MethodDescriptor.ForInstanceMethod(declaringTypeName, methodName)
             .InAssembly(DeclaringAssemblies.ThreadingChannels)
+            .AllowMissing()
             .CaptureThis();
     }
 }

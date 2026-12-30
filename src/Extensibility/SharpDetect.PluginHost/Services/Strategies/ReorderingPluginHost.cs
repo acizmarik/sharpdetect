@@ -14,9 +14,7 @@ namespace SharpDetect.PluginHost.Services.Strategies;
 internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<ReorderingPluginHost> logger) : IPluginHost, IDisposable
 {
     private readonly Dictionary<ProcessTrackedObjectId, ShadowLock> _locks = [];
-    private readonly Dictionary<ProcessTrackedObjectId, ShadowSemaphore> _semaphores = [];
     private readonly Dictionary<ProcessTrackedObjectId, ShadowTask> _tasks = [];
-    private readonly Dictionary<ProcessTrackedObjectId, ProcessTrackedObjectId> _waitAsyncTaskToSemaphore = [];
     private readonly Dictionary<ProcessThreadId, ShadowThread> _threads = [];
     private readonly Queue<ProcessThreadId> _drainQueue = [];
     private readonly HashSet<ProcessTrackedObjectId> _pendingThreadStarts = [];
@@ -24,7 +22,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
     private bool _isDisposed;
 
     internal int ShadowLockCount => _locks.Count;
-    internal int ShadowSemaphoreCount => _semaphores.Count;
     internal int ShadowTaskCount => _tasks.Count;
 
     public RecordedEventState ProcessEvent(RecordedEvent recordedEvent)
@@ -92,20 +89,8 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
         var kind = (RecordedEventType)enter.Interpretation;
         switch (kind)
         {
-            case RecordedEventType.SemaphoreCreate:
-            {
-                var semaphoreId = ReadTargetId(enter.ArgumentValues, tid.ProcessId);
-                var initialCount = MemoryMarshal.Read<int>(enter.ArgumentValues.AsSpan()[(byte)nint.Size..]);
-                var capacity = MemoryMarshal.Read<int>(enter.ArgumentValues.AsSpan()[((byte)nint.Size + sizeof(int))..]);
-                CreateSemaphore(semaphoreId, initialCount, capacity);
-                return inner.ProcessEvent(recordedEvent);
-            }
-
             case RecordedEventType.LockAcquire:
             case RecordedEventType.LockTryAcquire:
-            case RecordedEventType.SemaphoreAcquire:
-            case RecordedEventType.SemaphoreTryAcquire:
-            case RecordedEventType.SemaphoreWaitAsync:
             case RecordedEventType.TaskJoinStart:
                 thread.SyncTargetStack.Push(ReadTargetId(enter.ArgumentValues, tid.ProcessId));
                 return inner.ProcessEvent(recordedEvent);
@@ -119,20 +104,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
                 var result = inner.ProcessEvent(recordedEvent);
                 if (lockTaken && _locks.TryGetValue(lockId, out var shadow))
                     EnqueueDrain(shadow.Release(tid));
-                return result;
-            }
-
-            case RecordedEventType.SemaphoreRelease:
-            {
-                var semaphoreId = ReadTargetId(enter.ArgumentValues, tid.ProcessId);
-                var count = MemoryMarshal.Read<int>(enter.ArgumentValues.AsSpan()[(byte)nint.Size..]);
-
-                var result = inner.ProcessEvent(recordedEvent);
-                if (_semaphores.TryGetValue(semaphoreId, out var shadow))
-                {
-                    foreach (var waiter in shadow.Release(tid, count))
-                        _drainQueue.Enqueue(waiter);
-                }
                 return result;
             }
 
@@ -206,15 +177,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             case RecordedEventType.MonitorWaitResult:
                 return HandleWaitResult(recordedEvent, tid, thread);
 
-            case RecordedEventType.SemaphoreAcquireResult:
-                return HandleSemaphoreAcquireResult(recordedEvent, tid, thread, ReadBoolOrDefault(returnValue, byRefArgumentValues, true));
-
-            case RecordedEventType.SemaphoreWaitAsyncResult:
-                return HandleSemaphoreWaitAsyncResult(recordedEvent, tid, thread, returnValue);
-
-            case RecordedEventType.SemaphoreReleaseResult:
-                return inner.ProcessEvent(recordedEvent);
-
             case RecordedEventType.TaskComplete:
                 return HandleTaskComplete(recordedEvent, thread);
 
@@ -239,13 +201,8 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
         switch ((RecordedEventType)interpretation)
         {
             case RecordedEventType.LockAcquireResult:
-            case RecordedEventType.SemaphoreAcquireResult:
-            case RecordedEventType.SemaphoreWaitAsyncResult:
-                TryPopTarget(thread, out _);
-                return inner.ProcessEvent(recordedEvent);
             case RecordedEventType.TaskJoinFinish:
-                if (TryPopTarget(thread, out var unwoundTask))
-                    _waitAsyncTaskToSemaphore.Remove(unwoundTask);
+                TryPopTarget(thread, out _);
                 return inner.ProcessEvent(recordedEvent);
             case RecordedEventType.MonitorWaitResult:
                 return HandleWaitResult(recordedEvent, tid, thread);
@@ -283,61 +240,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
         return inner.ProcessEvent(recordedEvent);
     }
 
-    private RecordedEventState HandleSemaphoreAcquireResult(RecordedEvent recordedEvent, ProcessThreadId tid, ShadowThread thread, bool success)
-    {
-        if (!TryPeekTarget(thread, out var semaphoreId))
-            return inner.ProcessEvent(recordedEvent);
-
-        if (success && _semaphores.TryGetValue(semaphoreId, out var shadow) && !shadow.TryAcquire(tid))
-            return Defer(thread, semaphoreId);
-        
-        thread.SyncTargetStack.Pop();
-        return inner.ProcessEvent(recordedEvent);
-    }
-
-    private RecordedEventState HandleSemaphoreWaitAsyncResult(
-        RecordedEvent recordedEvent,
-        ProcessThreadId tid,
-        ShadowThread thread,
-        byte[]? returnValue)
-    {
-        if (!TryPopTarget(thread, out var semaphoreId))
-            return inner.ProcessEvent(recordedEvent);
-
-        var isInsideWait = thread.SyncTargetStack.TryPeek(out var outerTarget) && outerTarget == semaphoreId;
-        if (!isInsideWait &&
-            TryReadTrackedObjectId(returnValue, tid.ProcessId, out var awaitedTaskId) &&
-            _semaphores.ContainsKey(semaphoreId))
-        {
-            _waitAsyncTaskToSemaphore[awaitedTaskId] = semaphoreId;
-        }
-
-        return inner.ProcessEvent(recordedEvent);
-    }
-
-    private RecordedEventState HandleWaitAsyncContinuation(
-        RecordedEvent recordedEvent,
-        ProcessThreadId tid,
-        ShadowThread thread,
-        ProcessTrackedObjectId awaitedTaskId,
-        ProcessTrackedObjectId semaphoreId,
-        bool success)
-    {
-        if (!success)
-        {
-            _waitAsyncTaskToSemaphore.Remove(awaitedTaskId);
-            thread.SyncTargetStack.Pop();
-            return inner.ProcessEvent(recordedEvent);
-        }
-
-        if (_semaphores.TryGetValue(semaphoreId, out var shadow) && !shadow.TryAcquire(tid))
-            return Defer(thread, semaphoreId);
-
-        _waitAsyncTaskToSemaphore.Remove(awaitedTaskId);
-        thread.SyncTargetStack.Pop();
-        return inner.ProcessEvent(recordedEvent);
-    }
-
     private RecordedEventState HandleTaskComplete(RecordedEvent recordedEvent, ShadowThread thread)
     {
         if (!TryPopTarget(thread, out var taskId))
@@ -354,9 +256,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
     {
         if (!TryPeekTarget(thread, out var taskId))
             return inner.ProcessEvent(recordedEvent);
-
-        if (_waitAsyncTaskToSemaphore.TryGetValue(taskId, out var semaphoreId))
-            return HandleWaitAsyncContinuation(recordedEvent, tid, thread, taskId, semaphoreId, success);
 
         if (!success)
         {
@@ -386,11 +285,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             
             logger.LogWarning("Thread {Thread} destroyed while still owning lock {Lock}.", destroyedTid, lockId);
             _drainQueue.Enqueue(next.Value);
-        }
-
-        foreach (var (_, shadow) in _semaphores)
-        {
-            shadow.RemoveWaiter(destroyedTid);
         }
 
         foreach (var (taskId, shadow) in _tasks)
@@ -463,19 +357,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
                 continue;
             }
 
-            if (_semaphores.TryGetValue(key, out var shadowSemaphore))
-            {
-                if (shadowSemaphore.TryDescribeResidualState(out var description))
-                    logger.LogWarning("Semaphore {Semaphore} garbage collected with residual state: {State}.", key, description);
-                foreach (var waiter in shadowSemaphore.DrainWaiters())
-                    _drainQueue.Enqueue(waiter);
-                _semaphores.Remove(key);
-                continue;
-            }
-
-            // A WaitAsync task collected before its continuation ran (could happen with fire-and-forget invocations)
-            _waitAsyncTaskToSemaphore.Remove(key);
-
             if (_tasks.TryGetValue(key, out var shadowTask))
             {
                 if (shadowTask.TryDescribeResidualState(out var description))
@@ -544,8 +425,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             return ("none", "none");
         if (_locks.TryGetValue(target, out var shadowLock))
             return ("lock", shadowLock.TryDescribeResidualState(out var state) ? state : "clean");
-        if (_semaphores.TryGetValue(target, out var shadowSemaphore))
-            return ("semaphore", shadowSemaphore.TryDescribeResidualState(out var state) ? state : "clean");
         if (_tasks.TryGetValue(target, out var shadowTask))
             return ("task", shadowTask.TryDescribeResidualState(out var state) ? state : "clean");
         if (_pendingThreadStartWaiters.ContainsKey(target))
@@ -567,11 +446,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
         return shadow;
     }
 
-    private ShadowSemaphore CreateSemaphore(ProcessTrackedObjectId semaphoreId, int initialCount, int capacity)
-    {
-        return _semaphores[semaphoreId] = new ShadowSemaphore(initialCount, capacity);
-    }
-
     private ShadowTask GetOrCreateTask(ProcessTrackedObjectId taskId)
     {
         if (!_tasks.TryGetValue(taskId, out var shadow))
@@ -583,18 +457,6 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
     {
         var raw = MemoryMarshal.Read<nuint>(argumentValues);
         return new ProcessTrackedObjectId(pid, new TrackedObjectId(raw));
-    }
-
-    private static bool TryReadTrackedObjectId(byte[]? rawValue, uint pid, out ProcessTrackedObjectId objectId)
-    {
-        if (rawValue is { Length: > 0 })
-        {
-            objectId = new ProcessTrackedObjectId(pid, new TrackedObjectId(MemoryMarshal.Read<nuint>(rawValue)));
-            return true;
-        }
-
-        objectId = default;
-        return false;
     }
 
     private static bool ReadBoolOrDefault(byte[]? returnValue, byte[]? byRefArgumentValues, bool defaultValue)

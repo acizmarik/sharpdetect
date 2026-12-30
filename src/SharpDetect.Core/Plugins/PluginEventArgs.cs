@@ -29,11 +29,11 @@ public readonly record struct ForkJoinArgs(ProcessThreadId ProcessThreadId, Proc
 }
 public readonly record struct PermitsCreatedArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId PermitPoolId, int InitialCount, int MaximumCount = int.MaxValue);
 public readonly record struct PermitAcquireAttemptArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId PermitPoolId);
-public readonly record struct PermitAcquireResultArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId PermitPoolId, bool IsSuccess, bool IsAsyncContinuation = false);
+public readonly record struct PermitAcquireResultArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId PermitPoolId, bool IsSuccess);
 public readonly record struct PermitsReleaseArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId PermitPoolId, int ReleaseCount);
 public readonly record struct SignalCreatedArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId SignalId, bool InitialState, bool IsAutoReset);
 public readonly record struct SignalSetArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId SignalId, bool IsAutoReset);
 public readonly record struct SignalResetArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId SignalId);
 public readonly record struct SignalWaitResultArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId SignalId, bool IsAutoReset, bool IsSuccess);
 public readonly record struct TypeInitializerArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef TypeInitializerToken);
-public readonly record struct ValuePublicationArgs(ProcessThreadId ProcessThreadId, ProcessTrackedObjectId Container, ProcessTrackedObjectId Value, ValuePublicationKind Kind);
+public readonly record struct ValuePublicationArgs(ProcessThreadId ProcessThreadId, ProcessTrackedObjectId Container, ProcessTrackedObjectId Value, ValuePublicationKind Kind, ProcessTrackedObjectId? Qualifier);

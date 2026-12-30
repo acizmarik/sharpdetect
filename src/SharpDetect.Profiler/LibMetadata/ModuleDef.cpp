@@ -465,6 +465,29 @@ HRESULT LibProfiler::ModuleDef::GetTypeProps(
 	return S_OK;
 }
 
+HRESULT LibProfiler::ModuleDef::GetTypeFullName(
+	IN const mdTypeDef typeDef,
+	OUT std::string& fullName) const
+{
+	auto hr = GetTypeProps(typeDef, nullptr, fullName);
+	if (FAILED(hr))
+		return hr;
+
+	auto& metadataImport = GetMetadataImport();
+	mdTypeDef enclosingType;
+	for (auto nestedType = typeDef; SUCCEEDED(metadataImport.GetNestedClassProps(nestedType, &enclosingType)); nestedType = enclosingType)
+	{
+		std::string enclosingName;
+		hr = GetTypeProps(enclosingType, nullptr, enclosingName);
+		if (FAILED(hr))
+			return hr;
+
+		fullName = enclosingName + '+' + fullName;
+	}
+
+	return S_OK;
+}
+
 HRESULT LibProfiler::ModuleDef::GetTypeRefProps(
 	IN const mdTypeRef typeRef,
 	OUT mdToken* resolutionScope,

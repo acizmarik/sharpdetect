@@ -82,14 +82,9 @@ public enum RecordedEventType : ushort
     LockAcquireResult = 115,
     LockRelease = 116,
     LockReleaseResult = 117,
-    SemaphoreAcquire = 118,
-    SemaphoreTryAcquire = 119,
-    SemaphoreAcquireResult = 120,
     SemaphoreRelease = 121,
     SemaphoreReleaseResult = 122,
     SemaphoreCreate = 123,
-    SemaphoreWaitAsync = 124,
-    SemaphoreWaitAsyncResult = 125,
     WaitHandleWait = 126,
     WaitHandleWaitResult = 127,
     MutexCreate = 128,
@@ -113,12 +108,8 @@ public enum RecordedEventType : ushort
     SharedLockReleaseResult = 146,
     SignalSet = 147,
     SignalSetResult = 148,
-    SignalReset = 149,
-    SignalResetResult = 150,
     SignalWait = 151,
     SignalWaitResult = 152,
-    SignalSetOnReturn = 153,
-    SignalSetOnReturnResult = 154,
 
     /* Task synchronization */
     TaskSchedule = 200,
@@ -128,8 +119,6 @@ public enum RecordedEventType : ushort
     TaskJoinFinish = 204,
     TaskPromiseComplete = 205,
     TaskContinuationRegister = 206,
-    TaskCompletionObserved = 207,
-    TaskCompletionForwardToPromise = 208,
 
     /* Async state-machine continuations */
     AsyncStateMachineSuspend = 210,
@@ -145,6 +134,8 @@ public enum RecordedEventType : ushort
     ValuePublicationLoadByRef = 223,
     ValuePublicationMaybeStoreLoad = 224,
     ValuePublicationContainerEnter = 225,
+    CancellationCallbackRegister = 226,
+    CancellationCallbackInvoke = 227,
 
     /* Type initialization */
     TypeInitializerEnter = 230,

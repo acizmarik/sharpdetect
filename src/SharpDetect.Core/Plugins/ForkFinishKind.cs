@@ -7,6 +7,5 @@ public enum ForkFinishKind
 {
     Completed,
     SegmentCompleted,
-    PromiseCompleted,
-    PromiseProgressed
+    PromiseCompleted
 }

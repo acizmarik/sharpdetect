@@ -34,7 +34,8 @@ public abstract partial class PerThreadOrderingPluginBase
             id,
             GetCapturedObject(id, arguments, ContainerArgumentIndex),
             GetCapturedObject(id, arguments, ValueArgumentIndex),
-            ValuePublicationKind.Store);
+            ValuePublicationKind.Store,
+            qualifier: null);
     }
 
     private void OnValueLoaded(RecordedEventMetadata metadata, MethodExitWithArgumentsRecordedEvent args)
@@ -51,7 +52,12 @@ public abstract partial class PerThreadOrderingPluginBase
         var id = new ProcessThreadId(metadata.Pid, metadata.Tid);
         var container = PopValuePublicationContainer(id, args.ModuleId, args.MethodToken);
         using var arguments = ParseArguments(metadata, args);
-        RaiseValuePublication(id, container, GetCapturedObject(id, arguments, 0), ValuePublicationKind.Load);
+        RaiseValuePublication(
+            id,
+            container,
+            GetCapturedObject(id, arguments, 0),
+            ValuePublicationKind.Load,
+            qualifier: null);
     }
 
     private void RaiseFromReturnValue(
@@ -63,7 +69,7 @@ public abstract partial class PerThreadOrderingPluginBase
         var container = PopValuePublicationContainer(id, args.ModuleId, args.MethodToken);
         var raw = MemoryMarshal.Read<nuint>(args.ReturnValue);
         var value = new ProcessTrackedObjectId(id.ProcessId, new TrackedObjectId(raw));
-        RaiseValuePublication(id, container, value, kind);
+        RaiseValuePublication(id, container, value, kind, qualifier: null);
     }
 
     private ProcessTrackedObjectId PopValuePublicationContainer(

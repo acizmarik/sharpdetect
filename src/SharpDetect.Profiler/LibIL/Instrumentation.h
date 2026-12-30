@@ -26,9 +26,21 @@ namespace LibProfiler
 	constexpr UINT64 VolatileStoreCompletedMarkOffset = 1;
 	constexpr UINT64 VolatileStoreMarksCount = 2;
 
+	enum class FieldsAccessInstrumentation
+	{
+		None,
+		InstanceAtomics,
+		All
+	};
+
 	bool ShouldSkipInstrumentation(
 		IN const ModuleDef& moduleDef,
 		IN const std::vector<std::string>& skipInstrumentationForAssemblies);
+
+	bool IsSynchronizationType(
+		IN const ModuleDef& moduleDef,
+		IN mdTypeDef typeDef,
+		IN const std::vector<std::string>& synchronizationTypes);
 
 	HRESULT PatchMethodBody(
 		IN ICorProfilerInfo& corProfilerInfo,
@@ -39,8 +51,7 @@ namespace LibProfiler
 		IN const std::unordered_map<mdToken, mdToken>& tokensToPatch,
 		IN const InjectedMethodsMap& injectedMethods,
 		IN const FieldAccessIntrinsicsMap& fieldAccessIntrinsics,
-		IN BOOL enableFieldsAccessInstrumentation,
-		IN const std::vector<std::string>& skipInstrumentationForAssemblies,
+		IN FieldsAccessInstrumentation fieldsAccessInstrumentation,
 		IN BOOL enableStackTraceCollection,
 		IN const std::vector<std::string>& stackTraceFieldPatterns);
 

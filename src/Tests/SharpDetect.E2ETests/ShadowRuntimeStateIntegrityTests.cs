@@ -55,8 +55,7 @@ public class ShadowRuntimeStateIntegrityTests(ITestOutputHelper testOutput)
         var analysisWorker = services.GetRequiredService<IAnalysisWorker>();
         var events = new TestEventsEnumerable(plugin);
         var assert = EventuallyMethodEnter(args.Target.Args.Single(), plugin)
-            .Then(EventuallyEventType(RecordedEventType.SemaphoreAcquire))
-            .Then(EventuallyEventType(RecordedEventType.SemaphoreAcquireResult))
+            .Then(EventuallyEventType(RecordedEventType.WaitHandleWaitResult))
             .Then(EventuallyMethodExit(args.Target.Args.Single(), plugin));
 
         // Execute
@@ -64,10 +63,10 @@ public class ShadowRuntimeStateIntegrityTests(ITestOutputHelper testOutput)
 
         // Assert
         Assert.True(AssertStatus.Satisfied == assert.Evaluate(events), assert.GetDiagnosticInfo());
-        var result = Assert.Single(events
-            .Where(e => e.Type == RecordedEventType.SemaphoreAcquireResult)
-            .Select(e => e.Get<(RecordedEventMetadata Metadata, PermitAcquireResultArgs Args)>().Args));
-        Assert.False(result.IsSuccess);
+        Assert.Single(events
+            .Where(e => e.Type == RecordedEventType.WaitHandleWaitResult)
+            .Select(e => e.Get<(RecordedEventMetadata Metadata, SignalWaitResultArgs Args)>().Args),
+            result => !result.IsSuccess);
     }
 
     [Theory]

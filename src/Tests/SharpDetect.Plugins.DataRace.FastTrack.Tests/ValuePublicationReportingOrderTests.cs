@@ -22,8 +22,8 @@ public class ValuePublicationReportingOrderTests
 
         // Act
         _harness.Write(publisher, field, value);
-        _harness.Detector.RecordValueObserved(observer, container, value);
-        _harness.Detector.RecordValuePublished(publisher, container, value, onlyIfAbsent: true);
+        _harness.Detector.RecordValueObserved(observer, new PublicationSlot(container, value));
+        _harness.Detector.RecordValuePublished(publisher, new PublicationSlot(container, value), PublicationMode.KeepFirst);
 
         // Assert
         Assert.False(_harness.ReadIsRace(observer, field, value));
@@ -41,8 +41,8 @@ public class ValuePublicationReportingOrderTests
 
         // Act
         _harness.Write(publisher, field, value);
-        _harness.Detector.RecordValuePublished(publisher, container, value, onlyIfAbsent: true);
-        _harness.Detector.RecordValueObserved(observer, container, value);
+        _harness.Detector.RecordValuePublished(publisher, new PublicationSlot(container, value), PublicationMode.KeepFirst);
+        _harness.Detector.RecordValueObserved(observer, new PublicationSlot(container, value));
 
         // Assert
         Assert.False(_harness.ReadIsRace(observer, field, value));
@@ -59,8 +59,8 @@ public class ValuePublicationReportingOrderTests
         var field = _harness.NewInstanceField("State");
 
         // Act
-        _harness.Detector.RecordValueObserved(observer, container, value);
-        _harness.Detector.RecordValuePublished(publisher, container, value, onlyIfAbsent: true);
+        _harness.Detector.RecordValueObserved(observer, new PublicationSlot(container, value));
+        _harness.Detector.RecordValuePublished(publisher, new PublicationSlot(container, value), PublicationMode.KeepFirst);
         _harness.Write(publisher, field, value);
 
         // Assert
@@ -80,8 +80,8 @@ public class ValuePublicationReportingOrderTests
 
         // Act
         _harness.Write(publisher, field, value);
-        _harness.Detector.RecordValueObserved(observer, unrelatedContainer, value);
-        _harness.Detector.RecordValuePublished(publisher, container, value, onlyIfAbsent: true);
+        _harness.Detector.RecordValueObserved(observer, new PublicationSlot(unrelatedContainer, value));
+        _harness.Detector.RecordValuePublished(publisher, new PublicationSlot(container, value), PublicationMode.KeepFirst);
 
         // Assert
         Assert.True(_harness.ReadIsRace(observer, field, value));
@@ -101,9 +101,9 @@ public class ValuePublicationReportingOrderTests
 
         // Act
         _harness.Write(mutator, field, unrelated);
-        _harness.Detector.RecordValueObserved(mutator, container, value);
-        _harness.Detector.RecordValueObserved(observer, container, value);
-        _harness.Detector.RecordValuePublished(publisher, container, value, onlyIfAbsent: true);
+        _harness.Detector.RecordValueObserved(mutator, new PublicationSlot(container, value));
+        _harness.Detector.RecordValueObserved(observer, new PublicationSlot(container, value));
+        _harness.Detector.RecordValuePublished(publisher, new PublicationSlot(container, value), PublicationMode.KeepFirst);
 
         // Assert
         Assert.True(_harness.ReadIsRace(observer, field, unrelated));
@@ -117,7 +117,7 @@ public class ValuePublicationReportingOrderTests
 
         // Act
         for (var i = 0; i < PublicationTracker.MaxPendingObservations * 2; i++)
-            _harness.Detector.RecordValueObserved(observer, _harness.NewObject(), _harness.NewObject());
+            _harness.Detector.RecordValueObserved(observer, new PublicationSlot(_harness.NewObject(), _harness.NewObject()));
 
         // Assert
         Assert.Equal(
@@ -140,11 +140,11 @@ public class ValuePublicationReportingOrderTests
 
         // Act
         _harness.Write(publisher, field, value);
-        _harness.Detector.RecordValueObserved(observer, container, value);
+        _harness.Detector.RecordValueObserved(observer, new PublicationSlot(container, value));
         for (var i = 0; i <= PublicationTracker.MaxPendingObservations; i++)
-            _harness.Detector.RecordValueObserved(observer, _harness.NewObject(), _harness.NewObject());
+            _harness.Detector.RecordValueObserved(observer, new PublicationSlot(_harness.NewObject(), _harness.NewObject()));
 
-        _harness.Detector.RecordValuePublished(publisher, container, value, onlyIfAbsent: true);
+        _harness.Detector.RecordValuePublished(publisher, new PublicationSlot(container, value), PublicationMode.KeepFirst);
 
         // Assert
         Assert.True(_harness.ReadIsRace(observer, field, value));
@@ -159,7 +159,7 @@ public class ValuePublicationReportingOrderTests
         var value = _harness.NewObject();
 
         // Act
-        _harness.Detector.RecordValueObserved(observer, container, value);
+        _harness.Detector.RecordValueObserved(observer, new PublicationSlot(container, value));
         _harness.CollectObjects(value);
 
         // Assert

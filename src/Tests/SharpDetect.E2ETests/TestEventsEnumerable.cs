@@ -100,13 +100,9 @@ public sealed class TestEventsEnumerable : IEnumerable<IEvent<ulong, RecordedEve
         pluginBase.ForkJoined += args
             => _queue.Enqueue(new Event<ulong, RecordedEventType, (RecordedEventMetadata, ForkJoinArgs)>(GetNextId(), RecordedEventType.TaskJoinFinish, (new RecordedEventMetadata(args.ProcessThreadId.ProcessId, args.ProcessThreadId.ThreadId), args)));
         pluginBase.PermitAcquireAttempted += args
-            => _queue.Enqueue(new Event<ulong, RecordedEventType, (RecordedEventMetadata, PermitAcquireAttemptArgs)>(GetNextId(), RecordedEventType.SemaphoreAcquire, (new RecordedEventMetadata(args.ProcessThreadId.ProcessId, args.ProcessThreadId.ThreadId), args)));
-        pluginBase.PermitAcquireReturned += args =>
-        {
-            // An acquire resolved at a WaitAsync continuation has no acquire-result event of its own
-            if (!args.IsAsyncContinuation)
-                _queue.Enqueue(new Event<ulong, RecordedEventType, (RecordedEventMetadata, PermitAcquireResultArgs)>(GetNextId(), RecordedEventType.SemaphoreAcquireResult, (new RecordedEventMetadata(args.ProcessThreadId.ProcessId, args.ProcessThreadId.ThreadId), args)));
-        };
+            => _queue.Enqueue(new Event<ulong, RecordedEventType, (RecordedEventMetadata, PermitAcquireAttemptArgs)>(GetNextId(), RecordedEventType.WaitHandleWait, (new RecordedEventMetadata(args.ProcessThreadId.ProcessId, args.ProcessThreadId.ThreadId), args)));
+        pluginBase.PermitAcquireReturned += args
+            => _queue.Enqueue(new Event<ulong, RecordedEventType, (RecordedEventMetadata, PermitAcquireResultArgs)>(GetNextId(), RecordedEventType.WaitHandleWaitResult, (new RecordedEventMetadata(args.ProcessThreadId.ProcessId, args.ProcessThreadId.ThreadId), args)));
         pluginBase.PermitsReleased += args
             => _queue.Enqueue(new Event<ulong, RecordedEventType, (RecordedEventMetadata, PermitsReleaseArgs)>(GetNextId(), RecordedEventType.SemaphoreReleaseResult, (new RecordedEventMetadata(args.ProcessThreadId.ProcessId, args.ProcessThreadId.ThreadId), args)));
         pluginBase.SignalCreated += args
@@ -157,13 +153,13 @@ public sealed class TestEventsEnumerable : IEnumerable<IEvent<ulong, RecordedEve
         (ForkKind.AsyncResumption, ForkFinishKind.SegmentCompleted) => RecordedEventType.AsyncStateMachineSegmentComplete,
         (ForkKind.AsyncResumption, _) => RecordedEventType.AsyncStateMachineComplete,
         (_, ForkFinishKind.PromiseCompleted) => RecordedEventType.TaskPromiseComplete,
-        (_, ForkFinishKind.PromiseProgressed) => RecordedEventType.TaskCompletionForwardToPromise,
         _ => RecordedEventType.TaskComplete
     };
 
     private static RecordedEventType GetValuePublicationEventType(ValuePublicationKind kind) => kind switch
     {
         ValuePublicationKind.Store => RecordedEventType.ValuePublicationStore,
+        ValuePublicationKind.JoiningStore => RecordedEventType.CancellationCallbackRegister,
         ValuePublicationKind.Load => RecordedEventType.ValuePublicationLoad,
         ValuePublicationKind.StoreLoad => RecordedEventType.ValuePublicationStoreLoad,
         ValuePublicationKind.MaybeStoreLoad => RecordedEventType.ValuePublicationMaybeStoreLoad,

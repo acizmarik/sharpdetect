@@ -22,13 +22,13 @@ public class ValuePublicationAliasingTests
         var field = _harness.NewInstanceField("State");
 
         // Act
-        _harness.Detector.RecordValuePublished(producer, firstContainer, value, onlyIfAbsent: true);
-        _harness.Detector.RecordValueObserved(producer, firstContainer, value);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(firstContainer, value), PublicationMode.KeepFirst);
+        _harness.Detector.RecordValueObserved(producer, new PublicationSlot(firstContainer, value));
         _harness.Write(producer, field, value);
-        _harness.Detector.RecordValuePublished(producer, secondContainer, value, onlyIfAbsent: true);
-        _harness.Detector.RecordValueObserved(producer, secondContainer, value);
-        _harness.Detector.RecordValuePublished(consumer, secondContainer, value, onlyIfAbsent: true);
-        _harness.Detector.RecordValueObserved(consumer, secondContainer, value);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(secondContainer, value), PublicationMode.KeepFirst);
+        _harness.Detector.RecordValueObserved(producer, new PublicationSlot(secondContainer, value));
+        _harness.Detector.RecordValuePublished(consumer, new PublicationSlot(secondContainer, value), PublicationMode.KeepFirst);
+        _harness.Detector.RecordValueObserved(consumer, new PublicationSlot(secondContainer, value));
 
         // Assert
         Assert.False(_harness.ReadIsRace(consumer, field, value));
@@ -48,9 +48,9 @@ public class ValuePublicationAliasingTests
 
         // Act
         _harness.Write(firstProducer, field, value);
-        _harness.Detector.RecordValuePublished(firstProducer, firstContainer, value);
-        _harness.Detector.RecordValuePublished(secondProducer, secondContainer, value);
-        _harness.Detector.RecordValueObserved(consumer, secondContainer, value);
+        _harness.Detector.RecordValuePublished(firstProducer, new PublicationSlot(firstContainer, value), PublicationMode.Replace);
+        _harness.Detector.RecordValuePublished(secondProducer, new PublicationSlot(secondContainer, value), PublicationMode.Replace);
+        _harness.Detector.RecordValueObserved(consumer, new PublicationSlot(secondContainer, value));
 
         // Assert
         Assert.True(_harness.ReadIsRace(consumer, field, value));
@@ -69,8 +69,8 @@ public class ValuePublicationAliasingTests
 
         // Act
         _harness.Write(producer, field, value);
-        _harness.Detector.RecordValuePublished(producer, publishedContainer, value);
-        _harness.Detector.RecordValueObserved(consumer, unrelatedContainer, value);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(publishedContainer, value), PublicationMode.Replace);
+        _harness.Detector.RecordValueObserved(consumer, new PublicationSlot(unrelatedContainer, value));
 
         // Assert
         Assert.True(_harness.ReadIsRace(consumer, field, value));
@@ -87,13 +87,13 @@ public class ValuePublicationAliasingTests
         var field = _harness.NewInstanceField("State");
 
         // Act
-        _harness.Detector.RecordValuePublished(producer, container, value, onlyIfAbsent: true);
-        _harness.Detector.RecordValueObserved(producer, container, value);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(container, value), PublicationMode.KeepFirst);
+        _harness.Detector.RecordValueObserved(producer, new PublicationSlot(container, value));
         _harness.Write(producer, field, value);
-        _harness.Detector.RecordValuePublished(producer, container, value, onlyIfAbsent: false);
-        _harness.Detector.RecordValueObserved(producer, container, value);
-        _harness.Detector.RecordValuePublished(consumer, container, value, onlyIfAbsent: true);
-        _harness.Detector.RecordValueObserved(consumer, container, value);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(container, value), PublicationMode.Replace);
+        _harness.Detector.RecordValueObserved(producer, new PublicationSlot(container, value));
+        _harness.Detector.RecordValuePublished(consumer, new PublicationSlot(container, value), PublicationMode.KeepFirst);
+        _harness.Detector.RecordValueObserved(consumer, new PublicationSlot(container, value));
 
         // Assert
         Assert.False(_harness.ReadIsRace(consumer, field, value));
@@ -110,10 +110,10 @@ public class ValuePublicationAliasingTests
         var field = _harness.NewInstanceField("State");
 
         // Act
-        _harness.Detector.RecordValuePublished(producer, container, value, onlyIfAbsent: true);
-        _harness.Detector.RecordValueObserved(producer, container, value);
-        _harness.Detector.RecordValuePublished(contender, container, value, onlyIfAbsent: true);
-        _harness.Detector.RecordValueObserved(contender, container, value);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(container, value), PublicationMode.KeepFirst);
+        _harness.Detector.RecordValueObserved(producer, new PublicationSlot(container, value));
+        _harness.Detector.RecordValuePublished(contender, new PublicationSlot(container, value), PublicationMode.KeepFirst);
+        _harness.Detector.RecordValueObserved(contender, new PublicationSlot(container, value));
 
         _harness.Write(producer, field, value);
 

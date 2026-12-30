@@ -22,6 +22,7 @@ namespace Profiler
         MethodSignatureDescriptor signatureDescriptor;
         MethodRewritingDescriptor rewritingDescriptor;
         std::string declaringAssemblyName;
+        bool isOptional {false};
     };
 
     void to_json(nlohmann::json& json, const MethodDescriptor& descriptor);

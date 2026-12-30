@@ -20,11 +20,7 @@ public static class ConcurrentCollectionMethodDescriptors
         yield return CreateLoad(ConcurrentQueueTypeName, "TryDequeue");
         yield return CreateLoad(ConcurrentQueueTypeName, "TryPeek");
         yield return CreateStore(ConcurrentStackTypeName, "Push", DeclaringAssemblies.CollectionsConcurrent);
-        yield return CreateLoad(ConcurrentStackTypeName, "TryPop", DeclaringAssemblies.CollectionsConcurrent);
-        yield return CreateLoad(ConcurrentStackTypeName, "TryPeek", DeclaringAssemblies.CollectionsConcurrent);
         yield return CreateStore(ConcurrentBagTypeName, "Add", DeclaringAssemblies.CollectionsConcurrent);
-        yield return CreateLoad(ConcurrentBagTypeName, "TryTake", DeclaringAssemblies.CollectionsConcurrent);
-        yield return CreateLoad(ConcurrentBagTypeName, "TryPeek", DeclaringAssemblies.CollectionsConcurrent);
         yield return CreateStore(SingleReaderQueueTypeName, "Enqueue", DeclaringAssemblies.ThreadingChannels);
         yield return CreateLoad(SingleReaderQueueTypeName, "TryDequeue", DeclaringAssemblies.ThreadingChannels);
         yield return CreateLoad(SingleReaderQueueTypeName, "TryPeek", DeclaringAssemblies.ThreadingChannels);

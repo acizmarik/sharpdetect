@@ -46,6 +46,27 @@ public class PublicationClassificationTests
     private bool ReadIsRace(ProcessThreadId thread, MdMethodDef method)
         => _detector.RecordRead(thread, methodOffset: 0, _field, Value, declaringTypeHandle: 0, Stack(method)) is not null;
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SecondPublicationOfSameValue_KeepsTheFirstPublisherOrdered_OnlyWhenJoining(bool isJoining)
+    {
+        // Arrange
+        var mode = isJoining ? PublicationMode.Join : PublicationMode.Replace;
+        var container = new ProcessTrackedObjectId(TestMetadata.ProcessId, new TrackedObjectId(200));
+        var init = _metadata.AddMethod(_metadata.AddType("Initializer"), "Init");
+        var read = _metadata.AddMethod(_metadata.AddType("Consumer"), "Consume");
+
+        // Act
+        Write(Publisher, init);
+        _detector.RecordValuePublished(Publisher, new PublicationSlot(container, Value), mode);
+        _detector.RecordValuePublished(Mutator, new PublicationSlot(container, Value), mode);
+        _detector.RecordValueObserved(Observer, new PublicationSlot(container, Value));
+
+        // Assert
+        Assert.Equal(!isJoining, ReadIsRace(Observer, read));
+    }
+
     [Fact]
     public void InitWriteThenCrossThreadRead_WithoutPublication_IsReported()
     {
@@ -69,8 +90,8 @@ public class PublicationClassificationTests
 
         // Act
         Write(Publisher, init);
-        _detector.RecordValuePublished(Publisher, Container, Value);
-        _detector.RecordValueObserved(Observer, Container, Value);
+        _detector.RecordValuePublished(Publisher, new PublicationSlot(Container, Value), PublicationMode.Replace);
+        _detector.RecordValueObserved(Observer, new PublicationSlot(Container, Value));
 
         // Assert
         Assert.False(ReadIsRace(Observer, read));
@@ -85,7 +106,7 @@ public class PublicationClassificationTests
 
         // Act
         Write(Publisher, init);
-        _detector.RecordValueObserved(Observer, Container, Value);
+        _detector.RecordValueObserved(Observer, new PublicationSlot(Container, Value));
 
         // Assert
         Assert.True(ReadIsRace(Observer, read));
@@ -101,8 +122,8 @@ public class PublicationClassificationTests
 
         // Act & Assert
         Write(Publisher, init);
-        _detector.RecordValuePublished(Publisher, Container, Value);
-        _detector.RecordValueObserved(Observer, Container, Value);
+        _detector.RecordValuePublished(Publisher, new PublicationSlot(Container, Value), PublicationMode.Replace);
+        _detector.RecordValueObserved(Observer, new PublicationSlot(Container, Value));
         Assert.False(ReadIsRace(Observer, read));
         // Unsynchronized post-publication write
         Write(Mutator, mutate);
@@ -118,10 +139,10 @@ public class PublicationClassificationTests
 
         // Act
         Write(Publisher, init);
-        _detector.RecordValuePublished(Publisher, Container, Value, onlyIfAbsent: true);
-        _detector.RecordValueObserved(Publisher, Container, Value);
-        _detector.RecordValuePublished(Observer, Container, Value, onlyIfAbsent: true);
-        _detector.RecordValueObserved(Observer, Container, Value);
+        _detector.RecordValuePublished(Publisher, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
+        _detector.RecordValueObserved(Publisher, new PublicationSlot(Container, Value));
+        _detector.RecordValuePublished(Observer, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
+        _detector.RecordValueObserved(Observer, new PublicationSlot(Container, Value));
 
         // Assert
         Assert.False(ReadIsRace(Observer, read));
@@ -136,10 +157,10 @@ public class PublicationClassificationTests
         var unrelated = new ProcessTrackedObjectId(TestMetadata.ProcessId, new TrackedObjectId(200));
 
         // Act
-        _detector.RecordValuePublished(Publisher, Container, Value);
+        _detector.RecordValuePublished(Publisher, new PublicationSlot(Container, Value), PublicationMode.Replace);
         _detector.RecordWrite(Mutator, methodOffset: 0, _field, unrelated, declaringTypeHandle: 0, Stack(mutate));
-        _detector.RecordValuePublished(Mutator, Container, Value);
-        _detector.RecordValueObserved(Observer, Container, Value);
+        _detector.RecordValuePublished(Mutator, new PublicationSlot(Container, Value), PublicationMode.Replace);
+        _detector.RecordValueObserved(Observer, new PublicationSlot(Container, Value));
 
         // Assert
         Assert.Null(_detector.RecordRead(Observer, methodOffset: 0, _field, unrelated, declaringTypeHandle: 0, Stack(read)));
@@ -154,13 +175,13 @@ public class PublicationClassificationTests
         var unrelated = new ProcessTrackedObjectId(TestMetadata.ProcessId, new TrackedObjectId(200));
 
         // Act
-        _detector.RecordValuePublished(Publisher, Container, Value, onlyIfAbsent: true);
-        _detector.RecordValueObserved(Publisher, Container, Value);
+        _detector.RecordValuePublished(Publisher, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
+        _detector.RecordValueObserved(Publisher, new PublicationSlot(Container, Value));
         _detector.RecordWrite(Mutator, methodOffset: 0, _field, unrelated, declaringTypeHandle: 0, Stack(mutate));
-        _detector.RecordValuePublished(Mutator, Container, Value, onlyIfAbsent: true);
-        _detector.RecordValueObserved(Mutator, Container, Value);
-        _detector.RecordValuePublished(Observer, Container, Value, onlyIfAbsent: true);
-        _detector.RecordValueObserved(Observer, Container, Value);
+        _detector.RecordValuePublished(Mutator, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
+        _detector.RecordValueObserved(Mutator, new PublicationSlot(Container, Value));
+        _detector.RecordValuePublished(Observer, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
+        _detector.RecordValueObserved(Observer, new PublicationSlot(Container, Value));
 
         // Assert
         Assert.NotNull(_detector.RecordRead(Observer, methodOffset: 0, _field, unrelated, declaringTypeHandle: 0, Stack(read)));
@@ -176,8 +197,8 @@ public class PublicationClassificationTests
 
         // Act
         Write(Publisher, init);
-        _detector.RecordValuePublished(Publisher, Container, Value);
-        _detector.RecordValueObserved(Observer, Container, Value);
+        _detector.RecordValuePublished(Publisher, new PublicationSlot(Container, Value), PublicationMode.Replace);
+        _detector.RecordValueObserved(Observer, new PublicationSlot(Container, Value));
         // Publisher mutates the already-published object synchronization.
         Write(Publisher, mutate);
 

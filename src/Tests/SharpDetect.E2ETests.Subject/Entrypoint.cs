@@ -16,6 +16,12 @@ namespace SharpDetect.E2ETests.Subject
                 return;
             }
 
+            if (args[0] == nameof(Test_LoadAssemblies))
+            {
+                Test_LoadAssemblies(args);
+                return;
+            }
+
             // Shadow runtime integrity tests
             switch (args[0])
             {
@@ -185,27 +191,6 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_LockMethods_PolyfillOutsideCoreLib):
                     Test_LockMethods_PolyfillOutsideCoreLib();
                     break;
-                case nameof(Test_SemaphoreSlimMethods_WaitRelease1):
-                    Test_SemaphoreSlimMethods_WaitRelease1();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_WaitRelease2):
-                    Test_SemaphoreSlimMethods_WaitRelease2();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_WaitRelease3):
-                    Test_SemaphoreSlimMethods_WaitRelease3();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_TryWaitRelease1):
-                    Test_SemaphoreSlimMethods_TryWaitRelease1();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_TryWaitRelease2):
-                    Test_SemaphoreSlimMethods_TryWaitRelease2();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_TryWaitRelease3):
-                    Test_SemaphoreSlimMethods_TryWaitRelease3();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_TryWaitRelease4):
-                    Test_SemaphoreSlimMethods_TryWaitRelease4();
-                    break;
                 case nameof(Test_MutexMethods_WaitOneRelease1):
                     Test_MutexMethods_WaitOneRelease1();
                     break;
@@ -241,9 +226,6 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_EventWaitHandleMethods_ManualReset_SetResetSet):
                     Test_EventWaitHandleMethods_ManualReset_SetResetSet();
-                    break;
-                case nameof(Test_LazyMethods_GetValue):
-                    Test_LazyMethods_GetValue();
                     break;
                 case nameof(Test_LazyMethods_ValueConstructor):
                     Test_LazyMethods_ValueConstructor();
@@ -474,6 +456,9 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_Field_Atomic_ExchangeReleasesAfterValueArgument):
                     Test_Field_Atomic_ExchangeReleasesAfterValueArgument();
+                    break;
+                case nameof(Test_Field_Atomic_CompareExchangeInsideCoreLib):
+                    Test_Field_Atomic_CompareExchangeInsideCoreLib();
                     break;
                 case nameof(Test_Field_Atomic_CompareExchangeFails):
                     Test_Field_Atomic_CompareExchangeFails();
@@ -906,6 +891,9 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_DataRace_ObjectInitializerThenPostPublicationWrite):
                     Test_DataRace_ObjectInitializerThenPostPublicationWrite();
+                    break;
+                case nameof(Test_NoDataRace_ReferenceType_Static_CorrectLocks):
+                    Test_NoDataRace_ReferenceType_Static_CorrectLocks();
                     break;
                 case nameof(Test_NoDataRace_ReferenceType_Static_ReadReadNoRace):
                     Test_NoDataRace_ReferenceType_Static_ReadReadNoRace();
@@ -1405,6 +1393,81 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_DataRace_Task_WaitAll_UnawaitedTaskStaysUnordered):
                     Test_DataRace_Task_WaitAll_UnawaitedTaskStaysUnordered();
+                    break;
+                case nameof(Test_NoDataRace_Task_ReadAfterIsCompleted):
+                    Test_NoDataRace_Task_ReadAfterIsCompleted();
+                    break;
+                case nameof(Test_NoDataRace_ThreadPool_PreferLocal):
+                    Test_NoDataRace_ThreadPool_PreferLocal();
+                    break;
+                case nameof(Test_DataRace_ThreadPool_WriteAfterStartingLocalWork):
+                    Test_DataRace_ThreadPool_WriteAfterStartingLocalWork();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_WriteBeforeRegister):
+                    Test_NoDataRace_CancellationToken_WriteBeforeRegister();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_CallbacksWithDistinctStates):
+                    Test_NoDataRace_CancellationToken_CallbacksWithDistinctStates();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_CallbacksWithSharedState):
+                    Test_NoDataRace_CancellationToken_CallbacksWithSharedState();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_CallbacksWithoutState):
+                    Test_NoDataRace_CancellationToken_CallbacksWithoutState();
+                    break;
+                case nameof(Test_DataRace_CancellationToken_OtherCallbackWithSameState):
+                    Test_DataRace_CancellationToken_OtherCallbackWithSameState();
+                    break;
+                case nameof(Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered):
+                    Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered();
+                    break;
+                case nameof(Test_NoDataRace_Lazy_ValueConstructor_PublishThenRead):
+                    Test_NoDataRace_Lazy_ValueConstructor_PublishThenRead();
+                    break;
+                case nameof(Test_DataRace_ConcurrentStack_ConstructorWritesAfterPushingItself):
+                    Test_DataRace_ConcurrentStack_ConstructorWritesAfterPushingItself();
+                    break;
+                case nameof(Test_DataRace_ConcurrentBag_ConstructorWritesAfterAddingItself):
+                    Test_DataRace_ConcurrentBag_ConstructorWritesAfterAddingItself();
+                    break;
+                case nameof(Test_NoDataRace_GeneratedRegex_SharedBetweenThreads):
+                    Test_NoDataRace_GeneratedRegex_SharedBetweenThreads();
+                    break;
+                case nameof(Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue):
+                    Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue();
+                    break;
+                case nameof(Test_NoDataRace_BlockingCollection_ReadAfterCompleteAdding):
+                    Test_NoDataRace_BlockingCollection_ReadAfterCompleteAdding();
+                    break;
+                case nameof(Test_NoDataRace_ConcurrentDictionary_Enumeration):
+                    Test_NoDataRace_ConcurrentDictionary_Enumeration();
+                    break;
+                case nameof(Test_NoDataRace_ConcurrentStack_PushRangeThenPopRange):
+                    Test_NoDataRace_ConcurrentStack_PushRangeThenPopRange();
+                    break;
+                case nameof(Test_NoDataRace_ObjectPool_ReturnThenGet):
+                    Test_NoDataRace_ObjectPool_ReturnThenGet();
+                    break;
+                case nameof(Test_NoDataRace_Task_WhenAny_AlreadyCompleted):
+                    Test_NoDataRace_Task_WhenAny_AlreadyCompleted();
+                    break;
+                case nameof(Test_NoDataRace_Plinq_ReadResults):
+                    Test_NoDataRace_Plinq_ReadResults();
+                    break;
+                case nameof(Test_NoDataRace_Plinq_EnumerateResults):
+                    Test_NoDataRace_Plinq_EnumerateResults();
+                    break;
+                case nameof(Test_NoDataRace_ReaderWriterLock_ProtectedWriteWrite):
+                    Test_NoDataRace_ReaderWriterLock_ProtectedWriteWrite();
+                    break;
+                case nameof(Test_NoDataRace_SemaphoreSlim_ReadAfterCurrentCount):
+                    Test_NoDataRace_SemaphoreSlim_ReadAfterCurrentCount();
+                    break;
+                case nameof(Test_DataRace_Task_IdDoesNotOrderThreads):
+                    Test_DataRace_Task_IdDoesNotOrderThreads();
+                    break;
+                case nameof(Test_DataRace_ParallelFor_IterationsWriteSameField):
+                    Test_DataRace_ParallelFor_IterationsWriteSameField();
                     break;
                 case nameof(Test_NoDataRace_Task_WhenAll_ReadAfterAwait):
                     Test_NoDataRace_Task_WhenAll_ReadAfterAwait();

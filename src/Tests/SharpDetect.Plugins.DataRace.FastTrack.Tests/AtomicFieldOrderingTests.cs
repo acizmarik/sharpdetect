@@ -29,6 +29,30 @@ public class AtomicFieldOrderingTests
         Assert.False(_harness.ReadIsRace(consumer, guarded, instance: null));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ReadModifyWriteAcquire_ReportedAfterLaterStores_OrdersTheObservedPublisher(int laterStores)
+    {
+        // Arrange
+        var publisher = _harness.NewThread();
+        var consumer = _harness.NewThread();
+        var guarded = _harness.NewStaticField("Guarded");
+        var slot = _harness.NewStaticField("Slot");
+
+        // Act
+        _harness.Write(publisher, guarded, instance: null);
+        _harness.VolatileWrite(publisher, slot, instance: null);
+        _harness.AtomicRelease(consumer, slot, instance: null);
+        for (var i = 0; i < laterStores; i++)
+            _harness.VolatileWrite(_harness.NewThread(), slot, instance: null);
+        _harness.AtomicAcquire(consumer, slot, instance: null);
+
+        // Assert
+        Assert.False(_harness.ReadIsRace(consumer, guarded, instance: null));
+    }
+
     [Fact]
     public void ReadModifyWriteRelease_DoesNotCoverWritesAfterIt()
     {

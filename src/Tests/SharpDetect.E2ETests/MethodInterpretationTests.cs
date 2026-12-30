@@ -682,55 +682,6 @@ public class MethodInterpretationTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
-    public async Task MethodInterpretation_SemaphoreSlim_WaitRelease1(string sdk)
-    {
-        await SemaphoreSlimWaitRelease("Test_SemaphoreSlimMethods_WaitRelease1", sdk);
-    }
-
-    [Theory]
-    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
-    public async Task MethodInterpretation_SemaphoreSlim_WaitRelease2(string sdk)
-    {
-        await SemaphoreSlimWaitRelease("Test_SemaphoreSlimMethods_WaitRelease2", sdk);
-    }
-
-    [Theory]
-    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
-    public async Task MethodInterpretation_SemaphoreSlim_WaitRelease3(string sdk)
-    {
-        await SemaphoreSlimWaitRelease("Test_SemaphoreSlimMethods_WaitRelease3", sdk);
-    }
-
-    [Theory]
-    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
-    public async Task MethodInterpretation_SemaphoreSlim_TryWaitRelease1(string sdk)
-    {
-        await SemaphoreSlimWaitRelease("Test_SemaphoreSlimMethods_TryWaitRelease1", sdk);
-    }
-
-    [Theory]
-    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
-    public async Task MethodInterpretation_SemaphoreSlim_TryWaitRelease2(string sdk)
-    {
-        await SemaphoreSlimWaitRelease("Test_SemaphoreSlimMethods_TryWaitRelease2", sdk);
-    }
-
-    [Theory]
-    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
-    public async Task MethodInterpretation_SemaphoreSlim_TryWaitRelease3(string sdk)
-    {
-        await SemaphoreSlimWaitRelease("Test_SemaphoreSlimMethods_TryWaitRelease3", sdk);
-    }
-
-    [Theory]
-    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
-    public async Task MethodInterpretation_SemaphoreSlim_TryWaitRelease4(string sdk)
-    {
-        await SemaphoreSlimWaitRelease("Test_SemaphoreSlimMethods_TryWaitRelease4", sdk);
-    }
-
-    [Theory]
-    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
     public async Task MethodInterpretation_Mutex_WaitOneRelease1(string sdk)
     {
         await MutexWaitOneRelease("Test_MutexMethods_WaitOneRelease1", sdk);
@@ -747,16 +698,14 @@ public class MethodInterpretationTests(ITestOutputHelper testOutput)
     [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
     public async Task MethodInterpretation_Semaphore_WaitOneRelease1(string sdk)
     {
-        // A kernel semaphore raises the same semantic events as SemaphoreSlim
-        await SemaphoreSlimWaitRelease("Test_SemaphoreMethods_WaitOneRelease1", sdk);
+        await SemaphoreWaitOneRelease("Test_SemaphoreMethods_WaitOneRelease1", sdk);
     }
 
     [Theory]
     [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
     public async Task MethodInterpretation_Semaphore_WaitOneRelease2(string sdk)
     {
-        // A kernel semaphore raises the same semantic events as SemaphoreSlim
-        await SemaphoreSlimWaitRelease("Test_SemaphoreMethods_WaitOneRelease2", sdk);
+        await SemaphoreWaitOneRelease("Test_SemaphoreMethods_WaitOneRelease2", sdk);
     }
 
     [Theory]
@@ -839,41 +788,6 @@ public class MethodInterpretationTests(ITestOutputHelper testOutput)
 
         // Assert
         Assert.True(AssertStatus.Satisfied == assert.Evaluate(events), assert.GetDiagnosticInfo());
-    }
-
-    [Theory]
-    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
-    public async Task MethodInterpretation_Lazy_GetValue(string sdk)
-    {
-        // Arrange
-        using var services = E2ETestBuilder
-            .ForSubject("Test_LazyMethods_GetValue")
-            .WithPlugin<TestPerThreadOrderingPlugin>()
-            .Build(sdk, testOutput);
-        var args = services.GetRequiredService<RunCommandArgs>();
-        var plugin = services.GetRequiredService<TestPerThreadOrderingPlugin>();
-        var analysisWorker = services.GetRequiredService<IAnalysisWorker>();
-        var events = new TestEventsEnumerable(plugin);
-        var assert = EventuallyMethodEnter(args.Target.Args.Single(), plugin)
-            .Then(EventuallyEventType(RecordedEventType.ValuePublicationMaybeStoreLoad))
-            .Then(EventuallyEventType(RecordedEventType.ValuePublicationLoad))
-            .Then(EventuallyEventType(RecordedEventType.ValuePublicationLoad))
-            .Then(EventuallyMethodExit(args.Target.Args.Single(), plugin));
-
-        // Act && Assert
-        await analysisWorker.ExecuteAsync(CancellationToken.None);
-        Assert.True(AssertStatus.Satisfied == assert.Evaluate(events), assert.GetDiagnosticInfo());
-        var stores = ValuePublications(events, RecordedEventType.ValuePublicationMaybeStoreLoad, args.Target.Args.Single(), plugin);
-        Assert.Single(stores);
-        var lazyContainer = stores[0].Container;
-        var loads = ValuePublications(events, RecordedEventType.ValuePublicationLoad, args.Target.Args.Single(), plugin)
-            .Where(load => load.Container == lazyContainer)
-            .ToList();
-        Assert.True(loads.Count >= 2);
-        var publications = stores.Concat(loads).ToList();
-        var publishedValues = publications.Select(publication => publication.Value).Distinct().ToList();
-        Assert.True(publishedValues.Count == 1);
-        AssertPublishedThroughASingleContainer(publications);
     }
 
     [Theory]
@@ -1398,7 +1312,7 @@ public class MethodInterpretationTests(ITestOutputHelper testOutput)
         Assert.True(AssertStatus.Satisfied == assert.Evaluate(events), assert.GetDiagnosticInfo());
     }
 
-    private async Task SemaphoreSlimWaitRelease(string subjectArgs, string sdk)
+    private async Task SemaphoreWaitOneRelease(string subjectArgs, string sdk)
     {
         // Arrange
         using var services = E2ETestBuilder
@@ -1410,8 +1324,8 @@ public class MethodInterpretationTests(ITestOutputHelper testOutput)
         var analysisWorker = services.GetRequiredService<IAnalysisWorker>();
         var events = new TestEventsEnumerable(plugin);
         var assert = EventuallyMethodEnter(args.Target.Args.Single(), plugin)
-            .Then(EventuallyEventType(RecordedEventType.SemaphoreAcquire))
-            .Then(EventuallyEventType(RecordedEventType.SemaphoreAcquireResult))
+            .Then(EventuallyEventType(RecordedEventType.WaitHandleWait))
+            .Then(EventuallyEventType(RecordedEventType.WaitHandleWaitResult))
             .Then(EventuallyEventType(RecordedEventType.SemaphoreReleaseResult))
             .Then(EventuallyMethodExit(args.Target.Args.Single(), plugin));
 

@@ -23,6 +23,7 @@ public sealed class MethodDescriptorBuilder
     private bool _emitExitEvent;
     private bool _injectHooks = true;
     private bool _injectManagedWrapper;
+    private bool _isOptional;
 
     internal MethodDescriptorBuilder(string declaringTypeFullName, string methodName, bool isInstance)
     {
@@ -40,6 +41,12 @@ public sealed class MethodDescriptorBuilder
     public MethodDescriptorBuilder OnRuntime(MethodVersionDescriptor version)
     {
         _version = version;
+        return this;
+    }
+
+    public MethodDescriptorBuilder AllowMissing()
+    {
+        _isOptional = true;
         return this;
     }
 
@@ -135,7 +142,8 @@ public sealed class MethodDescriptorBuilder
             _version,
             signature,
             rewriting,
-            _declaringAssemblyName);
+            _declaringAssemblyName,
+            _isOptional);
     }
 
     private MethodDescriptorBuilder CaptureArgument(int index, CapturedValueDescriptor value)

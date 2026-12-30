@@ -9,7 +9,8 @@ public record MethodDescriptor(
     MethodVersionDescriptor? VersionDescriptor,
     MethodSignatureDescriptor SignatureDescriptor,
     MethodRewritingDescriptor RewritingDescriptor,
-    string DeclaringAssemblyName)
+    string DeclaringAssemblyName,
+    bool IsOptional)
 {
     public static MethodDescriptorBuilder ForStaticMethod(string declaringTypeFullName, string methodName)
         => new(declaringTypeFullName, methodName, isInstance: false);

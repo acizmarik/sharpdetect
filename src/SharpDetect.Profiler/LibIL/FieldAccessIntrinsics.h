@@ -25,5 +25,5 @@ namespace LibProfiler
 	constexpr UINT64 IntrinsicStoreCompletedMarkOffset = IntrinsicAcquireMarkOffset;
 	constexpr UINT64 IntrinsicMarksCount = 3;
 
-	using FieldAccessIntrinsicsMap = std::unordered_map<mdMemberRef, FieldAccessIntrinsicKind>;
+	using FieldAccessIntrinsicsMap = std::unordered_map<mdToken, FieldAccessIntrinsicKind>;
 }
