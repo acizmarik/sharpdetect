@@ -36,4 +36,4 @@ public readonly record struct SignalSetArgs(ProcessThreadId ProcessThreadId, Mod
 public readonly record struct SignalResetArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId SignalId);
 public readonly record struct SignalWaitResultArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef MethodToken, ProcessTrackedObjectId SignalId, bool IsAutoReset, bool IsSuccess);
 public readonly record struct TypeInitializerArgs(ProcessThreadId ProcessThreadId, ModuleId ModuleId, MdMethodDef TypeInitializerToken);
-public readonly record struct ValuePublicationArgs(ProcessThreadId ProcessThreadId, ProcessTrackedObjectId Container, ProcessTrackedObjectId Value, ValuePublicationKind Kind);
+public readonly record struct ValuePublicationArgs(ProcessThreadId ProcessThreadId, ProcessTrackedObjectId Container, ProcessTrackedObjectId Value, ValuePublicationKind Kind, ProcessTrackedObjectId? Qualifier);

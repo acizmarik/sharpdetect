@@ -39,6 +39,7 @@ public abstract partial class PerThreadOrderingPluginBase : PluginBase
         RegisterAsyncContinuationBindings();
         RegisterFieldAccessBindings();
         RegisterValuePublicationBindings();
+        RegisterCancellationBindings();
         RegisterTypeInitializationBindings();
     }
 

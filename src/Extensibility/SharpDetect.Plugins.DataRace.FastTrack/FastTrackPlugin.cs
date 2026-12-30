@@ -326,21 +326,25 @@ public partial class FastTrackPlugin : PerThreadOrderingPluginBase, IPlugin
 
     private void OnValuePublication(ValuePublicationArgs args)
     {
+        var slot = new PublicationSlot(args.Container, args.Value, args.Qualifier);
         switch (args.Kind)
         {
             case ValuePublicationKind.Store:
-                _detector.RecordValuePublished(args.ProcessThreadId, args.Container, args.Value);
+                _detector.RecordValuePublished(args.ProcessThreadId, slot, PublicationMode.Replace);
+                break;
+            case ValuePublicationKind.JoiningStore:
+                _detector.RecordValuePublished(args.ProcessThreadId, slot, PublicationMode.Join);
                 break;
             case ValuePublicationKind.Load:
-                _detector.RecordValueObserved(args.ProcessThreadId, args.Container, args.Value);
+                _detector.RecordValueObserved(args.ProcessThreadId, slot);
                 break;
             case ValuePublicationKind.StoreLoad:
-                _detector.RecordValuePublished(args.ProcessThreadId, args.Container, args.Value);
-                _detector.RecordValueObserved(args.ProcessThreadId, args.Container, args.Value);
+                _detector.RecordValuePublished(args.ProcessThreadId, slot, PublicationMode.Replace);
+                _detector.RecordValueObserved(args.ProcessThreadId, slot);
                 break;
             case ValuePublicationKind.MaybeStoreLoad:
-                _detector.RecordValuePublished(args.ProcessThreadId, args.Container, args.Value, onlyIfAbsent: true);
-                _detector.RecordValueObserved(args.ProcessThreadId, args.Container, args.Value);
+                _detector.RecordValuePublished(args.ProcessThreadId, slot, PublicationMode.KeepFirst);
+                _detector.RecordValueObserved(args.ProcessThreadId, slot);
                 break;
         }
     }

@@ -1418,6 +1418,30 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_NoDataRace_Task_ReadAfterIsCompleted):
                     Test_NoDataRace_Task_ReadAfterIsCompleted();
                     break;
+                case nameof(Test_NoDataRace_ThreadPool_PreferLocal):
+                    Test_NoDataRace_ThreadPool_PreferLocal();
+                    break;
+                case nameof(Test_DataRace_ThreadPool_WriteAfterStartingLocalWork):
+                    Test_DataRace_ThreadPool_WriteAfterStartingLocalWork();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_WriteBeforeRegister):
+                    Test_NoDataRace_CancellationToken_WriteBeforeRegister();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_CallbacksWithDistinctStates):
+                    Test_NoDataRace_CancellationToken_CallbacksWithDistinctStates();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_CallbacksWithSharedState):
+                    Test_NoDataRace_CancellationToken_CallbacksWithSharedState();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_CallbacksWithoutState):
+                    Test_NoDataRace_CancellationToken_CallbacksWithoutState();
+                    break;
+                case nameof(Test_DataRace_CancellationToken_OtherCallbackWithSameState):
+                    Test_DataRace_CancellationToken_OtherCallbackWithSameState();
+                    break;
+                case nameof(Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered):
+                    Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered();
+                    break;
                 case nameof(Test_NoDataRace_Task_WhenAll_ReadAfterAwait):
                     Test_NoDataRace_Task_WhenAll_ReadAfterAwait();
                     break;

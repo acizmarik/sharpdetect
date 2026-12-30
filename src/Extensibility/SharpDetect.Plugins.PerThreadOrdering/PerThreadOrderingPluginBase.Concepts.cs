@@ -94,11 +94,12 @@ public abstract partial class PerThreadOrderingPluginBase
         ProcessThreadId id,
         ProcessTrackedObjectId container,
         ProcessTrackedObjectId value,
-        ValuePublicationKind kind)
+        ValuePublicationKind kind,
+        ProcessTrackedObjectId? qualifier)
     {
         if (value.ObjectId.Value == 0 || container.ObjectId.Value == 0)
             return;
 
-        ValuePublication?.Invoke(new ValuePublicationArgs(id, container, value, kind));
+        ValuePublication?.Invoke(new ValuePublicationArgs(id, container, value, kind, qualifier));
     }
 }

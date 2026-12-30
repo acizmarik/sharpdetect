@@ -337,21 +337,14 @@ internal sealed class FastTrackDetector
         bool succeeded)
         => CompleteAtomicOperation(threadId, methodOffset, fieldToken, objectId, declaringTypeHandle, stack, stored: succeeded);
 
-    public void RecordValuePublished(
-        ProcessThreadId threadId,
-        ProcessTrackedObjectId containerId,
-        ProcessTrackedObjectId valueId,
-        bool onlyIfAbsent = false)
+    public void RecordValuePublished(ProcessThreadId threadId, PublicationSlot slot, PublicationMode mode)
     {
-        _publications.RecordPublished(threadId, containerId, valueId, onlyIfAbsent);
+        _publications.RecordPublished(threadId, slot, mode);
         _writeClassifier.NoteHandOff(threadId);
     }
 
-    public void RecordValueObserved(
-        ProcessThreadId threadId,
-        ProcessTrackedObjectId containerId,
-        ProcessTrackedObjectId valueId)
-        => _publications.RecordObserved(threadId, containerId, valueId);
+    public void RecordValueObserved(ProcessThreadId threadId, PublicationSlot slot)
+        => _publications.RecordObserved(threadId, slot);
 
     public void RecordTypeInitializerEntered(ProcessThreadId threadId, ModuleId moduleId, MdMethodDef typeInitializerToken)
         => _typeInitializations.Enter(threadId, moduleId, typeInitializerToken);

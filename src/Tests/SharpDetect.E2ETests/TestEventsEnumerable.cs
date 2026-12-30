@@ -164,6 +164,7 @@ public sealed class TestEventsEnumerable : IEnumerable<IEvent<ulong, RecordedEve
     private static RecordedEventType GetValuePublicationEventType(ValuePublicationKind kind) => kind switch
     {
         ValuePublicationKind.Store => RecordedEventType.ValuePublicationStore,
+        ValuePublicationKind.JoiningStore => RecordedEventType.CancellationCallbackRegister,
         ValuePublicationKind.Load => RecordedEventType.ValuePublicationLoad,
         ValuePublicationKind.StoreLoad => RecordedEventType.ValuePublicationStoreLoad,
         ValuePublicationKind.MaybeStoreLoad => RecordedEventType.ValuePublicationMaybeStoreLoad,

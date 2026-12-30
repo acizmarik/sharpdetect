@@ -855,6 +855,46 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ThreadPool_PreferLocal(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ThreadPool_PreferLocal", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_ThreadPool_WriteAfterStartingLocalWork(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_ThreadPool_WriteAfterStartingLocalWork", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_CancellationToken_WriteBeforeRegister(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_CancellationToken_WriteBeforeRegister", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_CancellationToken_CallbacksWithDistinctStates(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_CancellationToken_CallbacksWithDistinctStates", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_CancellationToken_CallbacksWithSharedState(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_CancellationToken_CallbacksWithSharedState", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_CancellationToken_CallbacksWithoutState(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_CancellationToken_CallbacksWithoutState", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_CancellationToken_OtherCallbackWithSameState(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_CancellationToken_OtherCallbackWithSameState", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_CancellationToken_RegisteringThreadsStayUnordered(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public async Task NoDataRace_InstrumentedSystemLibraries_Task_ReadAfterIsCompleted(string sdk, string pluginFullTypeName)
     {
         // Arrange

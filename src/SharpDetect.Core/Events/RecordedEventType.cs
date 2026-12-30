@@ -145,6 +145,8 @@ public enum RecordedEventType : ushort
     ValuePublicationLoadByRef = 223,
     ValuePublicationMaybeStoreLoad = 224,
     ValuePublicationContainerEnter = 225,
+    CancellationCallbackRegister = 226,
+    CancellationCallbackInvoke = 227,
 
     /* Type initialization */
     TypeInitializerEnter = 230,

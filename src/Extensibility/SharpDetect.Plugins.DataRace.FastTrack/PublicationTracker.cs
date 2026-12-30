@@ -14,8 +14,6 @@ internal sealed class PublicationTracker(ThreadClockTable threadClocks) : ITrack
     private readonly LinkedList<PublicationSlot> _pendingObservationOrder = new();
     private readonly Dictionary<ProcessTrackedObjectId, HashSet<PublicationSlot>> _slotsByParticipant = [];
 
-    private readonly record struct PublicationSlot(ProcessTrackedObjectId Container, ProcessTrackedObjectId Value);
-
     private sealed class PendingObservation
     {
         public readonly HashSet<ProcessThreadId> Observers = [];
@@ -26,20 +24,24 @@ internal sealed class PublicationTracker(ThreadClockTable threadClocks) : ITrack
     public int PendingObservationCount => _pendingObservations.Count;
     public int IndexedParticipantCount => _slotsByParticipant.Count;
 
-    public void RecordPublished(
-        ProcessThreadId threadId,
-        ProcessTrackedObjectId containerId,
-        ProcessTrackedObjectId valueId,
-        bool onlyIfAbsent)
+    public void RecordPublished(ProcessThreadId threadId, PublicationSlot slot, PublicationMode mode)
     {
-        var slot = new PublicationSlot(containerId, valueId);
         var threadVc = threadClocks.GetOrCreateSeen(threadId);
         if (_publicationClocks.TryGetValue(slot, out var publicationVc))
         {
-            if (onlyIfAbsent)
-                return;
-
-            publicationVc.CopyFrom(threadVc);
+            switch (mode)
+            {
+                case PublicationMode.KeepFirst:
+                    return;
+                case PublicationMode.Join:
+                    publicationVc.Join(threadVc);
+                    break;
+                case PublicationMode.Replace:
+                    publicationVc.CopyFrom(threadVc);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unrecognized publication mode.");
+            }
         }
         else
         {
@@ -52,12 +54,8 @@ internal sealed class PublicationTracker(ThreadClockTable threadClocks) : ITrack
         threadVc.Increment(threadId);
     }
 
-    public void RecordObserved(
-        ProcessThreadId threadId,
-        ProcessTrackedObjectId containerId,
-        ProcessTrackedObjectId valueId)
+    public void RecordObserved(ProcessThreadId threadId, PublicationSlot slot)
     {
-        var slot = new PublicationSlot(containerId, valueId);
         if (_publicationClocks.TryGetValue(slot, out var publicationVc))
         {
             threadClocks.GetOrCreateSeen(threadId).Join(publicationVc);
@@ -80,9 +78,7 @@ internal sealed class PublicationTracker(ThreadClockTable threadClocks) : ITrack
             _publicationClocks.Remove(slot);
             RemovePendingObservation(slot);
 
-            var otherParticipant = slot.Container == objectId ? slot.Value : slot.Container;
-            if (otherParticipant != objectId)
-                UnindexSlot(otherParticipant, slot);
+            UnindexSlot(slot);
         }
     }
 
@@ -140,17 +136,16 @@ internal sealed class PublicationTracker(ThreadClockTable threadClocks) : ITrack
                 continue;
             }
 
-            UnindexSlot(slot.Container, slot);
-            if (slot.Container != slot.Value)
-                UnindexSlot(slot.Value, slot);
+            UnindexSlot(slot);
         }
     }
 
     private void IndexSlot(PublicationSlot slot)
     {
         IndexSlot(slot.Container, slot);
-        if (slot.Container != slot.Value)
-            IndexSlot(slot.Value, slot);
+        IndexSlot(slot.Value, slot);
+        if (slot.Qualifier is { } qualifier)
+            IndexSlot(qualifier, slot);
     }
 
     private void IndexSlot(ProcessTrackedObjectId participant, PublicationSlot slot)
@@ -162,6 +157,14 @@ internal sealed class PublicationTracker(ThreadClockTable threadClocks) : ITrack
         }
 
         slots.Add(slot);
+    }
+
+    private void UnindexSlot(PublicationSlot slot)
+    {
+        UnindexSlot(slot.Container, slot);
+        UnindexSlot(slot.Value, slot);
+        if (slot.Qualifier is { } qualifier)
+            UnindexSlot(qualifier, slot);
     }
 
     private void UnindexSlot(ProcessTrackedObjectId participant, PublicationSlot slot)

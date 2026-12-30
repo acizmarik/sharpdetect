@@ -103,9 +103,9 @@ public class TrackedObjectCleanupTests
 
         // Act
         _harness.Write(producer, field, instance: null);
-        _harness.Detector.RecordValuePublished(producer, container, value);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(container, value), PublicationMode.Replace);
         _harness.CollectObjects(value);
-        _harness.Detector.RecordValueObserved(consumer, container, DetectorHarness.ObjectWithId(504));
+        _harness.Detector.RecordValueObserved(consumer, new PublicationSlot(container, DetectorHarness.ObjectWithId(504)));
 
         // Assert
         Assert.True(_harness.WriteIsRace(consumer, field, instance: null));
@@ -123,9 +123,9 @@ public class TrackedObjectCleanupTests
 
         // Act
         _harness.Write(producer, field, instance: null);
-        _harness.Detector.RecordValuePublished(producer, container, value);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(container, value), PublicationMode.Replace);
         _harness.CollectObjects(container);
-        _harness.Detector.RecordValueObserved(consumer, DetectorHarness.ObjectWithId(505), value);
+        _harness.Detector.RecordValueObserved(consumer, new PublicationSlot(DetectorHarness.ObjectWithId(505), value));
 
         // Assert
         Assert.True(_harness.WriteIsRace(consumer, field, instance: null));
@@ -142,7 +142,7 @@ public class TrackedObjectCleanupTests
         for (var i = 0; i < 100; i++)
         {
             var value = _harness.NewObject();
-            _harness.Detector.RecordValuePublished(producer, container, value);
+            _harness.Detector.RecordValuePublished(producer, new PublicationSlot(container, value), PublicationMode.Replace);
             _harness.CollectObjects(value);
         }
 
@@ -162,12 +162,30 @@ public class TrackedObjectCleanupTests
         var secondValue = _harness.NewObject();
 
         // Act
-        _harness.Detector.RecordValuePublished(producer, container, firstValue);
-        _harness.Detector.RecordValuePublished(producer, container, secondValue);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(container, firstValue), PublicationMode.Replace);
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(container, secondValue), PublicationMode.Replace);
         _harness.CollectObjects(container);
 
         // Assert
         // Both values outlive the container, but neither may keep a slot that no longer exists
+        Assert.Equal(0, _harness.Detector.GetTrackedPublicationCount());
+        Assert.Equal(0, _harness.Detector.GetIndexedPublicationParticipantCount());
+    }
+
+    [Fact]
+    public void CollectedQualifier_ReleasesThePublicationItDistinguished()
+    {
+        // Arrange
+        var producer = _harness.NewThread();
+        var container = _harness.NewObject();
+        var value = _harness.NewObject();
+        var qualifier = _harness.NewObject();
+
+        // Act
+        _harness.Detector.RecordValuePublished(producer, new PublicationSlot(container, value, qualifier), PublicationMode.Replace);
+        _harness.CollectObjects(qualifier);
+
+        // Assert
         Assert.Equal(0, _harness.Detector.GetTrackedPublicationCount());
         Assert.Equal(0, _harness.Detector.GetIndexedPublicationParticipantCount());
     }

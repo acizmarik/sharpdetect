@@ -11,6 +11,8 @@ public static class SynchronizationMethodDescriptors
             .Concat(TaskCompositionMethodDescriptors.GetAllMethods())
             .Concat(AsyncMethodBuilderMethodDescriptors.GetAllMethods())
             .Concat(RuntimeAsyncMethodDescriptors.GetAllMethods())
+            .Concat(ThreadPoolMethodDescriptors.GetAllMethods())
+            .Concat(CancellationMethodDescriptors.GetAllMethods())
             .Concat(SemaphoreSlimMethodDescriptors.GetAllMethods())
             .Concat(WaitHandleMethodDescriptors.GetAllMethods())
             .Concat(SignalMethodDescriptors.GetAllMethods())

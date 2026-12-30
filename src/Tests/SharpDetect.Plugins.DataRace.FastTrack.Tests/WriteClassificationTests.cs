@@ -194,7 +194,7 @@ public class WriteClassificationTests
                 _detector.RecordTaskContinuationRegistered(Writer, other);
                 break;
             default:
-                _detector.RecordValuePublished(Writer, other, Instance);
+                _detector.RecordValuePublished(Writer, new PublicationSlot(other, Instance), PublicationMode.Replace);
                 break;
         }
 
