@@ -53,7 +53,7 @@ internal class ModuleBindContext : IModuleBindContext
             return Ok(getModuleResult.Value);
 
         // Check if its corresponding assembly can be loaded
-        var assemblyLoadResult = _assemblyLoadContext.LoadAssemblyFromPath(path);
+        var assemblyLoadResult = _assemblyLoadContext.LoadAssemblyFromPath(metadata.Pid, path);
         if (assemblyLoadResult.IsError)
         {
             if (assemblyLoadResult.Error == AssemblyLoadErrorType.InvalidPath)
@@ -96,7 +96,7 @@ internal class ModuleBindContext : IModuleBindContext
             return Ok(getModuleResult.Value);
 
         // Check if its corresponding assembly can be loaded
-        var assemblyLoadResult = _assemblyLoadContext.LoadAssemblyFromStream(stream, virtualPath);
+        var assemblyLoadResult = _assemblyLoadContext.LoadAssemblyFromStream(metadata.Pid, stream, virtualPath);
         if (assemblyLoadResult.IsError)
         {
             _logger.LogError("[PID={Pid}] Could not load assembly from \"{Path}\" for module with identifier={Id}", metadata.Pid, virtualPath, moduleId.Value);

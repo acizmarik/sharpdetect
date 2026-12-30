@@ -1688,6 +1688,28 @@ namespace SharpDetect.E2ETests.Subject
                 () => PrefixedFieldAccess.Counter = 123);
         }
 
+        public static void Test_DataRace_CrossAssembly_ChildProcessWithOwnAssemblyCopies()
+        {
+            // The parent has to load its copy of the referenced assembly first
+            PrefixedFieldAccess.Counter = 0;
+
+            var assemblyPath = Environment.GetCommandLineArgs()[0];
+            var copiesDirectory = Directory.CreateTempSubdirectory("sharpdetect-subject-");
+            try
+            {
+                foreach (var file in Directory.GetFiles(Path.GetDirectoryName(assemblyPath)!))
+                    File.Copy(file, Path.Combine(copiesDirectory.FullName, Path.GetFileName(file)));
+
+                RunChildProcess(
+                    Path.Combine(copiesDirectory.FullName, Path.GetFileName(assemblyPath)),
+                    nameof(Test_DataRace_CrossAssembly_Static_ReadWriteRace));
+            }
+            finally
+            {
+                copiesDirectory.Delete(recursive: true);
+            }
+        }
+
         public static void Test_DataRace_GenericSelfReference_Instance_ReadWriteRace()
         {
             var instance = new GenericSelfReferencedField<int>();
@@ -3516,15 +3538,29 @@ namespace SharpDetect.E2ETests.Subject
         
         public static void Test_MultiProcess_ChildExitsBeforeParent()
         {
-            var hostPath = Environment.ProcessPath!;
-            var assemblyPath = Environment.GetCommandLineArgs()[0];
-            var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            using var child = StartChildProcess(Environment.GetCommandLineArgs()[0], nameof(Test_MultiProcess_Child_LockAndExit));
+            lock (new object()) { }
+            WaitForChildProcess(child);
+        }
+
+        private static void RunChildProcess(string assemblyPath, string testName)
+        {
+            using var child = StartChildProcess(assemblyPath, testName);
+            WaitForChildProcess(child);
+        }
+
+        private static System.Diagnostics.Process StartChildProcess(string assemblyPath, string testName)
+        {
+            return System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = hostPath,
-                Arguments = $"{assemblyPath} {nameof(Test_MultiProcess_Child_LockAndExit)}",
+                FileName = Environment.ProcessPath!,
+                ArgumentList = { assemblyPath, testName },
                 UseShellExecute = false
             })!;
-            lock (new object()) { }
+        }
+
+        private static void WaitForChildProcess(System.Diagnostics.Process child)
+        {
             if (!child.WaitForExit(timeout: WaitTimeout))
                 throw new TimeoutException("Timed out while waiting for child process to exit.");
         }

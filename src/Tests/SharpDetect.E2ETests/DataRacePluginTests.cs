@@ -79,6 +79,11 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_CrossAssembly_ChildProcessWithOwnAssemblyCopies(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_CrossAssembly_ChildProcessWithOwnAssemblyCopies", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public Task CanDetectDataRace_GenericSelfReference_Instance_ReadWriteRace(string sdk, string plugin)
         => AssertDetectsDataRace("Test_DataRace_GenericSelfReference_Instance_ReadWriteRace", sdk, plugin);
 

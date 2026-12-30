@@ -8,6 +8,6 @@ namespace SharpDetect.Core.Loader;
 
 public interface IAssemblyLoadContext
 {
-    Result<AssemblyDef, AssemblyLoadErrorType> LoadAssemblyFromPath(string path);
-    Result<AssemblyDef, AssemblyLoadErrorType> LoadAssemblyFromStream(Stream stream, string virtualPath);
+    Result<AssemblyDef, AssemblyLoadErrorType> LoadAssemblyFromPath(uint processId, string path);
+    Result<AssemblyDef, AssemblyLoadErrorType> LoadAssemblyFromStream(uint processId, Stream stream, string virtualPath);
 }

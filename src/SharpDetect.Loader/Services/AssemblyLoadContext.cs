@@ -11,30 +11,19 @@ namespace SharpDetect.Loader.Services;
 
 internal class AssemblyLoadContext : IAssemblyLoadContext
 {
-    private readonly Dictionary<string, AssemblyDef> _assemblies;
-    private readonly AssemblyResolver _assemblyResolver;
-    private readonly ModuleCreationOptions _moduleCreationOptions;
+    private readonly Dictionary<uint, ProcessAssemblies> _assembliesByProcess;
     private readonly ILogger<AssemblyLoadContext> _logger;
 
     public AssemblyLoadContext(ILogger<AssemblyLoadContext> logger)
     {
         _logger = logger;
-        _assemblies = new();
-        var moduleContext = ModuleDef.CreateModuleContext();
-        _moduleCreationOptions = new ModuleCreationOptions()
-        {
-            Context = moduleContext,
-            TryToLoadPdbFromDisk = false
-        };
-        _assemblyResolver = (AssemblyResolver)moduleContext.AssemblyResolver;
-        _assemblyResolver.UseGAC = false;
-        _assemblyResolver.EnableFrameworkRedirect = false;
-        _assemblyResolver.FindExactMatch = false;
+        _assembliesByProcess = new();
     }
 
-    public Result<AssemblyDef, AssemblyLoadErrorType> LoadAssemblyFromPath(string path)
+    public Result<AssemblyDef, AssemblyLoadErrorType> LoadAssemblyFromPath(uint processId, string path)
     {
-        if (_assemblies.TryGetValue(path, out var assembly))
+        var assemblies = GetProcessAssemblies(processId);
+        if (assemblies.TryGet(path, out var assembly))
             return Ok(assembly);
 
         try
@@ -42,9 +31,8 @@ internal class AssemblyLoadContext : IAssemblyLoadContext
             if (!Path.IsPathFullyQualified(path))
                 return Error(AssemblyLoadErrorType.InvalidPath);
 
-            assembly = AssemblyDef.Load(path, _moduleCreationOptions);
-            _assemblies.TryAdd(path, assembly);
-            _assemblyResolver.AddToCache(assembly);
+            assembly = AssemblyDef.Load(path, assemblies.CreationOptions);
+            assemblies.Add(path, assembly);
             return Ok(assembly);
         }
         catch (Exception ex)
@@ -54,15 +42,16 @@ internal class AssemblyLoadContext : IAssemblyLoadContext
         }
     }
 
-    public Result<AssemblyDef, AssemblyLoadErrorType> LoadAssemblyFromStream(Stream stream, string virtualPath)
+    public Result<AssemblyDef, AssemblyLoadErrorType> LoadAssemblyFromStream(uint processId, Stream stream, string virtualPath)
     {
-        if (_assemblies.TryGetValue(virtualPath, out var assembly))
+        var assemblies = GetProcessAssemblies(processId);
+        if (assemblies.TryGet(virtualPath, out var assembly))
             return Ok(assembly);
 
         try
         {
-            assembly = AssemblyDef.Load(stream, _moduleCreationOptions);
-            _assemblyResolver.AddToCache(assembly);
+            assembly = AssemblyDef.Load(stream, assemblies.CreationOptions);
+            assemblies.Add(virtualPath, assembly);
             return Ok(assembly);
         }
         catch (Exception ex)
@@ -70,5 +59,16 @@ internal class AssemblyLoadContext : IAssemblyLoadContext
             _logger.LogError(ex, "An error occurred during loading assembly from stream with virtual path: {Path}", virtualPath);
             return Error(AssemblyLoadErrorType.ErrorDuringLoading);
         }
+    }
+
+    private ProcessAssemblies GetProcessAssemblies(uint processId)
+    {
+        if (!_assembliesByProcess.TryGetValue(processId, out var assemblies))
+        {
+            assemblies = new ProcessAssemblies();
+            _assembliesByProcess.Add(processId, assemblies);
+        }
+
+        return assemblies;
     }
 }
