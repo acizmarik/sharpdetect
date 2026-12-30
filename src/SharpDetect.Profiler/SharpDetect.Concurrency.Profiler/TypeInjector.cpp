@@ -279,7 +279,8 @@ HRESULT Profiler::TypeInjector::WrapAnalyzedExternMethods(const LibProfiler::Ass
                 versionDescriptor,
                 signatureDescriptor,
                 rewritingDescriptor,
-                declaringAssemblyName] = *methodPtr.get();
+                declaringAssemblyName,
+                isOptional] = *methodPtr.get();
 
             // Method should be marked for wrapper injection in order to continue
             if (!rewritingDescriptor.injectManagedWrapper)
@@ -496,7 +497,8 @@ HRESULT Profiler::TypeInjector::ImportCustomRecordedEventTypes(const LibProfiler
             versionDescriptor,
             signatureDescriptor,
             rewritingDescriptor,
-            declaringAssemblyName] = *methodPointer.get();
+            declaringAssemblyName,
+            isOptional] = *methodPointer.get();
 
         if (declaringAssemblyName != assemblyDef.GetName())
             continue;
@@ -505,7 +507,16 @@ HRESULT Profiler::TypeInjector::ImportCustomRecordedEventTypes(const LibProfiler
         mdTypeDef typeDef;
         HRESULT hr = moduleDef.FindTypeDef(declaringTypeFullName, &typeDef);
         if (FAILED(hr))
+        {
+            if (!isOptional)
+            {
+                LOG_F(WARNING, "Could not find type %s in module %s for custom event mapping of method %s.",
+                    declaringTypeFullName.c_str(),
+                    moduleDef.GetName().c_str(),
+                    methodName.c_str());
+            }
             continue;
+        }
 
         // Get method
         mdMethodDef methodDef;
@@ -514,10 +525,13 @@ HRESULT Profiler::TypeInjector::ImportCustomRecordedEventTypes(const LibProfiler
         hr = moduleDef.FindMethodDef(methodName, signaturePointer, signature.size(), typeDef, &methodDef);
         if (FAILED(hr))
         {
-            LOG_F(WARNING, "Could not find method %s::%s in module %s for custom event mapping.",
-                declaringTypeFullName.c_str(),
-                methodName.c_str(),
-                moduleDef.GetName().c_str());
+            if (!isOptional)
+            {
+                LOG_F(WARNING, "Could not find method %s::%s in module %s for custom event mapping.",
+                    declaringTypeFullName.c_str(),
+                    methodName.c_str(),
+                    moduleDef.GetName().c_str());
+            }
             continue;
         }
 

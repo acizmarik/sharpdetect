@@ -12,6 +12,7 @@ void Profiler::to_json(nlohmann::json& json, const MethodDescriptor& descriptor)
     json["signatureDescriptor"] = descriptor.signatureDescriptor;
     json["rewritingDescriptor"] = descriptor.rewritingDescriptor;
     json["declaringAssemblyName"] = descriptor.declaringAssemblyName;
+    json["isOptional"] = descriptor.isOptional;
 }
 
 void Profiler::from_json(const nlohmann::json& json, MethodDescriptor& descriptor)
@@ -24,4 +25,5 @@ void Profiler::from_json(const nlohmann::json& json, MethodDescriptor& descripto
     descriptor.signatureDescriptor = json.at("signatureDescriptor");
     descriptor.rewritingDescriptor = json.at("rewritingDescriptor");
     descriptor.declaringAssemblyName = json.at("declaringAssemblyName");
+    descriptor.isOptional = json.value("isOptional", false);
 }

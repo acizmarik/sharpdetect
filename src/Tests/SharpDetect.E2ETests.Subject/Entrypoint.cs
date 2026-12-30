@@ -16,6 +16,12 @@ namespace SharpDetect.E2ETests.Subject
                 return;
             }
 
+            if (args[0] == nameof(Test_LoadAssemblies))
+            {
+                Test_LoadAssemblies(args);
+                return;
+            }
+
             // Shadow runtime integrity tests
             switch (args[0])
             {
