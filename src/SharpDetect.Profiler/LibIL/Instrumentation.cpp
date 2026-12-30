@@ -521,25 +521,27 @@ static HRESULT ResolveComparandSignature(
 	IN const mdToken callToken,
 	OUT std::vector<BYTE>& comparandSignature)
 {
-	mdToken memberRef = callToken;
+	mdToken methodToken = callToken;
 	LibProfiler::TypeArgs methodArgs;
 	if (TypeFromToken(callToken) == mdtMethodSpec)
 	{
 		PCCOR_SIGNATURE instantiation;
 		ULONG instantiationLength;
-		if (FAILED(moduleDef.GetMethodSpecProps(callToken, &memberRef, &instantiation, &instantiationLength)) ||
+		if (FAILED(moduleDef.GetMethodSpecProps(callToken, &methodToken, &instantiation, &instantiationLength)) ||
 			!LibProfiler::ParseMethodSpecGenericArgs(instantiation, instantiationLength, methodArgs))
 		{
 			return E_FAIL;
 		}
 	}
 
-	if (TypeFromToken(memberRef) != mdtMemberRef)
-		return E_FAIL;
-
+	mdTypeDef declaringType;
+	std::string methodName;
 	PCCOR_SIGNATURE signature;
 	ULONG signatureLength;
-	if (FAILED(moduleDef.GetMemberRefSignature(memberRef, &signature, &signatureLength)))
+	auto const hr = TypeFromToken(methodToken) == mdtMethodDef
+		? moduleDef.GetMethodProps(methodToken, &declaringType, methodName, nullptr, &signature, &signatureLength)
+		: moduleDef.GetMemberRefSignature(methodToken, &signature, &signatureLength);
+	if (FAILED(hr))
 		return E_FAIL;
 
 	// CompareExchange(ref location, value, comparand)

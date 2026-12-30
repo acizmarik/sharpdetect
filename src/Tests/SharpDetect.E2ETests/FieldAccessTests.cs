@@ -21,6 +21,7 @@ public class FieldAccessTests(ITestOutputHelper testOutput)
     public const string CollectionName = "E2E_FieldAccessTests";
     private const string SubjectAssemblyName = "SharpDetect.E2ETests.Subject";
     private const string IlSubjectAssemblyName = "SharpDetect.E2ETests.Subject.IL";
+    private const string CoreLibAssemblyName = "System.Private.CoreLib";
     [Theory]
     [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
     public Task StaticField_ValueType_Read(string sdk)
@@ -428,6 +429,16 @@ public class FieldAccessTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
+    public Task AtomicInstanceField_CompareExchange_InsideCoreLib(string sdk)
+        => FieldAccessSequenceInAssembly(
+            CoreLibAssemblyName,
+            "Test_Field_Atomic_CompareExchangeInsideCoreLib",
+            sdk,
+            (RecordedEventType.InstanceFieldWrite, FieldAccessKind.CompareExchange),
+            (RecordedEventType.InstanceFieldRead, FieldAccessKind.CompareExchangeSucceeded));
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.All), MemberType = typeof(SdkVersions))]
     public Task AtomicStaticField_CompareExchange_ComparandThroughBranch(string sdk)
         => FieldAccessSequence(
             "Test_Field_Atomic_CompareExchangeComparandThroughBranch",
@@ -818,20 +829,14 @@ public class FieldAccessTests(ITestOutputHelper testOutput)
         var events = new TestEventsEnumerable(plugin);
         var assert = EventuallyMethodEnter(args.Target.Args.Single(), plugin)
             .Then(EventuallyMethodExit(args.Target.Args.Single(), plugin));
+        var instrumented = EventuallyFieldAccessInAssembly(SubjectAssemblyName, eventType, plugin, accessKind);
 
         // Execute
         await analysisWorker.ExecuteAsync(CancellationToken.None);
 
         // Assert
         Assert.True(AssertStatus.Satisfied == assert.Evaluate(events), assert.GetDiagnosticInfo());
-        Assert.DoesNotContain(events, evt => evt.Type == eventType && eventType switch
-        {
-            RecordedEventType.StaticFieldRead => evt.Get<(RecordedEventMetadata, StaticFieldReadArgs)>().Item2.AccessKind,
-            RecordedEventType.StaticFieldWrite => evt.Get<(RecordedEventMetadata, StaticFieldWriteArgs)>().Item2.AccessKind,
-            RecordedEventType.InstanceFieldRead => evt.Get<(RecordedEventMetadata, InstanceFieldReadArgs)>().Item2.AccessKind,
-            RecordedEventType.InstanceFieldWrite => evt.Get<(RecordedEventMetadata, InstanceFieldWriteArgs)>().Item2.AccessKind,
-            _ => throw new ArgumentOutOfRangeException(nameof(eventType), eventType, "Not a field access event.")
-        } == accessKind);
+        Assert.True(AssertStatus.Violated == instrumented.Evaluate(events), instrumented.GetDiagnosticInfo());
     }
 
     private async Task StaticFieldAccessCountInMethod(

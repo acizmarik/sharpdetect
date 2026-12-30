@@ -363,6 +363,13 @@ public static partial class Program
         Interlocked.CompareExchange(ref StaticFieldValueType.Test_Field_Atomic_ValueType_Static, 1, 42);
     }
 
+    public static void Test_Field_Atomic_CompareExchangeInsideCoreLib()
+    {
+        // The first registration publishes the list of registrations with CompareExchange
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Token.Register(() => { });
+    }
+
     public static void Test_Field_Atomic_CompareExchangeComparandThroughBranch()
     {
         StaticFieldReferenceType.Test_Field_Atomic_ReferenceType_Static = "published";

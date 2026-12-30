@@ -853,6 +853,27 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
         Assert.DoesNotContain("No Violations", html);
     }
 
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public async Task NoDataRace_InstrumentedSystemLibraries_Task_ReadAfterIsCompleted(string sdk, string pluginFullTypeName)
+    {
+        // Arrange
+        var additionalData = TestPluginAdditionalData.CreateWithFieldsAccessInstrumentationEnabled();
+        using var services = E2ETestBuilder
+            .ForSubject("Test_NoDataRace_Task_ReadAfterIsCompleted")
+            .WithTestPlugin(pluginFullTypeName)
+            .WithPluginConfiguration(new { SkipInstrumentationForAssemblies = Array.Empty<string>() })
+            .Build(sdk, testOutput, additionalData);
+        var plugin = GetTestPlugin(services);
+        var analysisWorker = services.GetRequiredService<IAnalysisWorker>();
+
+        // Execute
+        await analysisWorker.ExecuteAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Empty(plugin.GetSubjectReports());
+    }
+
     private static readonly string[] SkipSystemAssemblies = ["System.", "Microsoft."];
 
 

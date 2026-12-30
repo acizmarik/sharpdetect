@@ -92,6 +92,16 @@ public static partial class Program
         _ = second.Test_DataRace_ValueType_InstanceProperty;
     }
 
+    public static void Test_NoDataRace_Task_ReadAfterIsCompleted()
+    {
+        var instance = new DataRace();
+        var task = RunOnDedicatedThread(() => instance.Test_DataRace_ValueType_InstanceProperty = 1);
+
+        SpinUntilGateOpens(() => task.IsCompleted);
+
+        _ = instance.Test_DataRace_ValueType_InstanceProperty;
+    }
+
     public static void Test_NoDataRace_Task_WaitAll_TasksAlreadyCompleted()
     {
         var first = new DataRace();
@@ -406,7 +416,16 @@ public static partial class Program
         => Task.Factory.StartNew(action, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     private static void SpinUntilCompleted(params Task[] tasks)
-        => SpinUntilGateOpens(() => tasks.All(task => task.IsCompleted));
+    {
+        var completed = new int[1];
+        var observer = new Thread(() =>
+        {
+            if (SpinWait.SpinUntil(() => tasks.All(task => task.IsCompleted), GateTimeoutMilliseconds))
+                Volatile.Write(ref completed[0], 1);
+        });
+        observer.Start();
+        SpinUntilGateOpens(() => Volatile.Read(ref completed[0]) == 1);
+    }
 
     private static void SpinUntilBlocked(Thread thread)
         => SpinUntilGateOpens(() => (thread.ThreadState & ThreadState.WaitSleepJoin) != 0);

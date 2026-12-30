@@ -481,6 +481,9 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_Field_Atomic_ExchangeReleasesAfterValueArgument):
                     Test_Field_Atomic_ExchangeReleasesAfterValueArgument();
                     break;
+                case nameof(Test_Field_Atomic_CompareExchangeInsideCoreLib):
+                    Test_Field_Atomic_CompareExchangeInsideCoreLib();
+                    break;
                 case nameof(Test_Field_Atomic_CompareExchangeFails):
                     Test_Field_Atomic_CompareExchangeFails();
                     break;
@@ -1411,6 +1414,9 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_DataRace_Task_WaitAll_UnawaitedTaskStaysUnordered):
                     Test_DataRace_Task_WaitAll_UnawaitedTaskStaysUnordered();
+                    break;
+                case nameof(Test_NoDataRace_Task_ReadAfterIsCompleted):
+                    Test_NoDataRace_Task_ReadAfterIsCompleted();
                     break;
                 case nameof(Test_NoDataRace_Task_WhenAll_ReadAfterAwait):
                     Test_NoDataRace_Task_WhenAll_ReadAfterAwait();
