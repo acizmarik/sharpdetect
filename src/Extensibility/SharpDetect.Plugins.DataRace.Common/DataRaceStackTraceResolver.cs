@@ -41,7 +41,7 @@ public static class DataRaceStackTraceResolver
             ? MethodFormatter.ToDisplayName(methodResolveResult.Value.FullName)
             : $"<unresolved-method>({top.MethodToken.Value})";
         var instruction = methodResolveResult.IsSuccess
-            ? methodResolveResult.Value.Body.Instructions
+            ? methodResolveResult.Value.BodyOrThrow.Instructions
                 .SingleOrDefault(instr => instr.Offset == access.MethodOffset)?
                 .ToString()
             : null;

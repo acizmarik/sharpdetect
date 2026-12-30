@@ -105,7 +105,7 @@ public static class EventMatchers
                 return false;
 
             var method = resolveResult.Value;
-            return method.IsStaticConstructor && method.DeclaringType.Name == typeName;
+            return method.IsStaticConstructor && method.DeclaringTypeOrThrow.Name == typeName;
         }, description: $"TypeInitializerEvent({type} of {typeName})");
     }
 

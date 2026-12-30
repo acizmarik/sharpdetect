@@ -67,7 +67,7 @@ public static class DataRaceLogger
 
     public static string GetFieldDisplayName(FieldDef fieldDef)
     {
-        return $"{fieldDef.DeclaringType.FullName}.{fieldDef.Name}";
+        return $"{fieldDef.DeclaringTypeOrThrow.FullName}.{fieldDef.Name}";
     }
 
     public static string GetThreadDisplayName(AccessInfo access)

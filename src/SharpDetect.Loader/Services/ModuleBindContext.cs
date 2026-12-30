@@ -77,12 +77,12 @@ internal class ModuleBindContext : IModuleBindContext
         var assemblyDef = assemblyLoadResult.Value;
         if (!_coreLibraries.TryGetValue(metadata.Pid, out _))
         {
-            var coreModuleDef = assemblyDef.ManifestModule;
+            var coreModuleDef = assemblyDef.ManifestModuleOrThrow;
             _coreLibraries.TryAdd(metadata.Pid, coreModuleDef);
         }
 
         // FIXME: this approach does not work for multi-module assemblies
-        var moduleDef = assemblyDef.ManifestModule;
+        var moduleDef = assemblyDef.ManifestModuleOrThrow;
         var moduleEntry = new ModuleEntry(metadata.Pid, moduleId);
         _modules.TryAdd(moduleEntry, moduleDef);
         return Ok(moduleDef);
@@ -105,7 +105,7 @@ internal class ModuleBindContext : IModuleBindContext
 
         var assemblyDef = assemblyLoadResult.Value;
         // FIXME: this approach does not work for multi-module assemblies
-        var moduleDef = assemblyDef.ManifestModule;
+        var moduleDef = assemblyDef.ManifestModuleOrThrow;
         var moduleEntry = new ModuleEntry(metadata.Pid, moduleId);
         _modules.TryAdd(moduleEntry, moduleDef);
         return Ok(moduleDef);

@@ -111,7 +111,7 @@ internal sealed class ArgumentsParserService(IMetadataContext metadataContext, I
     private static ParameterKind ClassifyParameter(TypeSig parameter)
     {
         // Descriptors must dereference every captured by-ref and pointer, so the profiler sends their targets
-        var paramSig = parameter.IsByRef || parameter.IsPointer ? parameter.Next : parameter;
+        var paramSig = parameter.IsByRef || parameter.IsPointer ? parameter.NextOrThrow : parameter;
 
         // Handle SZArray of reference types (e.g., Task[])
         if (paramSig.IsSZArray)

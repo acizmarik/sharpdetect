@@ -953,7 +953,7 @@ public class MethodInterpretationTests(ITestOutputHelper testOutput)
             .Select(e => e.Get<(RecordedEventMetadata Metadata, TypeInitializerArgs Args)>())
             .Select(e => plugin.Resolve(e.Metadata, e.Args.ModuleId, e.Args.TypeInitializerToken))
             .Where(result => !result.IsError)
-            .Select(result => result.Value.DeclaringType.Name.String)
+            .Select(result => result.Value.DeclaringTypeOrThrow.Name.String)
             .ToList();
     }
 

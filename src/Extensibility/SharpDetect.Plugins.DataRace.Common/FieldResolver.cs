@@ -127,7 +127,7 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
 
     private bool IsFieldThreadStatic(FieldDef fieldDef)
     {
-        _threadStaticAttributeTypeRef ??= fieldDef.Module.CorLibTypes
+        _threadStaticAttributeTypeRef ??= fieldDef.ModuleOrThrow.CorLibTypes
             .GetTypeRef(@namespace: "System", name: "ThreadStaticAttribute");
 
         var comparer = new SigComparer();
@@ -137,23 +137,23 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
 
     private bool IsFieldInternalTaskStateMachineField(FieldDef fieldDef)
     {
-        _asyncStateMachineTypeRef ??= fieldDef.Module.CorLibTypes
+        _asyncStateMachineTypeRef ??= fieldDef.ModuleOrThrow.CorLibTypes
             .GetTypeRef(@namespace: "System.Runtime.CompilerServices", name: "IAsyncStateMachine");
 
         var comparer = new SigComparer();
-        return fieldDef.DeclaringType.HasInterfaces && fieldDef.DeclaringType.Interfaces.Any(i =>
+        return fieldDef.DeclaringTypeOrThrow.HasInterfaces && fieldDef.DeclaringTypeOrThrow.Interfaces.Any(i =>
             comparer.Equals(i.Interface, _asyncStateMachineTypeRef));
     }
 
     private bool IsFieldInternalTaskOrContinuationField(FieldDef fieldDef)
     {
-        _taskTypeRef ??= fieldDef.Module.CorLibTypes
+        _taskTypeRef ??= fieldDef.ModuleOrThrow.CorLibTypes
             .GetTypeRef(@namespace: "System.Threading.Tasks", name: "Task");
-        _continuationTypeRef ??= fieldDef.Module.CorLibTypes
+        _continuationTypeRef ??= fieldDef.ModuleOrThrow.CorLibTypes
             .GetTypeRef(@namespace: "System.Threading.Tasks", name: "TaskContinuation");
 
         var comparer = new SigComparer();
-        ITypeDefOrRef? current = fieldDef.DeclaringType;
+        ITypeDefOrRef? current = fieldDef.DeclaringTypeOrThrow;
         while (current != null)
         {
             if (comparer.Equals(current, _taskTypeRef) ||
@@ -168,7 +168,7 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
 
     private bool IsFieldDelegateCacheInCompilerGeneratedType(FieldDef fieldDef)
     {
-        var declaringType = fieldDef.DeclaringType;
+        var declaringType = fieldDef.DeclaringTypeOrThrow;
         if (fieldDef.IsInitOnly ||
             !declaringType.IsNested ||
             declaringType.HasInterfaces)
@@ -179,10 +179,10 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
         if (!fieldDef.IsStatic && !IsLambdaCacheField(fieldDef))
             return false;
 
-        if (!HasCompilerGeneratedAttribute(declaringType, fieldDef.Module))
+        if (!HasCompilerGeneratedAttribute(declaringType, fieldDef.ModuleOrThrow))
             return false;
 
-        _multicastDelegateTypeRef ??= fieldDef.Module.CorLibTypes
+        _multicastDelegateTypeRef ??= fieldDef.ModuleOrThrow.CorLibTypes
             .GetTypeRef(@namespace: "System", name: "MulticastDelegate");
 
         var sigComparer = new SigComparer();
