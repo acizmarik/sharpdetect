@@ -140,4 +140,8 @@ public enum RecordedEventType : ushort
     /* Type initialization */
     TypeInitializerEnter = 230,
     TypeInitializerExit = 231,
+
+    /* Library code whose locks do not order threads */
+    IgnoredLocksEnter = 240,
+    IgnoredLocksExit = 241,
 }

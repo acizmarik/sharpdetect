@@ -38,11 +38,20 @@ public record ArgumentTypeDescriptor
     
 
     public static ArgumentTypeDescriptor CreateGenericInst(string genericTypeName, params IEnumerable<ArgumentTypeDescriptor> typeArguments)
+        => CreateGenericInst(CorElementType.ELEMENT_TYPE_CLASS, genericTypeName, typeArguments);
+
+    public static ArgumentTypeDescriptor CreateGenericValueTypeInst(string genericTypeName, params IEnumerable<ArgumentTypeDescriptor> typeArguments)
+        => CreateGenericInst(CorElementType.ELEMENT_TYPE_VALUETYPE, genericTypeName, typeArguments);
+
+    private static ArgumentTypeDescriptor CreateGenericInst(
+        CorElementType kind,
+        string genericTypeName,
+        IEnumerable<ArgumentTypeDescriptor> typeArguments)
     {
         var elements = new List<CorElementType>
         {
             CorElementType.ELEMENT_TYPE_GENERICINST,
-            CorElementType.ELEMENT_TYPE_CLASS
+            kind
         };
         
         foreach (var typeArgument in typeArguments)

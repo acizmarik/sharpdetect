@@ -37,6 +37,9 @@ public static class Sig
     public static ArgumentTypeDescriptor Generic(string genericTypeName, params ArgumentTypeDescriptor[] typeArguments)
         => ArgumentTypeDescriptor.CreateGenericInst(genericTypeName, typeArguments);
 
+    public static ArgumentTypeDescriptor GenericValueType(string genericTypeName, params ArgumentTypeDescriptor[] typeArguments)
+        => ArgumentTypeDescriptor.CreateGenericValueTypeInst(genericTypeName, typeArguments);
+
     public static ArgumentTypeDescriptor TypeParameter(int index)
         => ArgumentTypeDescriptor.CreateGenericTypeParam(index);
 

@@ -17,6 +17,12 @@ internal static class SyncEventBuilder
     public static RecordedEventMetadata Meta(uint tid)
         => new(Pid, new ThreadId(tid));
 
+    public static RecordedEvent Enter(uint tid, RecordedEventType type)
+        => new(Meta(tid), new MethodEnterRecordedEvent(
+            ModuleId: Module,
+            MethodToken: Method,
+            Interpretation: (ushort)type));
+
     public static RecordedEvent EnterWithTarget(uint tid, RecordedEventType type, nuint targetObjectId)
     {
         var args = new byte[Unsafe.SizeOf<nuint>()];
