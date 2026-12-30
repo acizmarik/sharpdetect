@@ -1007,6 +1007,21 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
         Assert.Empty(plugin.GetSubjectReports());
     }
 
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Lazy_ValueConstructor_PublishThenRead(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Lazy_ValueConstructor_PublishThenRead", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_ConcurrentStack_ConstructorWritesAfterPushingItself(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_ConcurrentStack_ConstructorWritesAfterPushingItself", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_ConcurrentBag_ConstructorWritesAfterAddingItself(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_ConcurrentBag_ConstructorWritesAfterAddingItself", sdk, plugin);
+
     private static readonly string[] SkipSystemAssemblies = ["System.", "Microsoft."];
 
 

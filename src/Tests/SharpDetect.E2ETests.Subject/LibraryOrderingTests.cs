@@ -339,6 +339,60 @@ public static partial class Program
         });
     }
 
+    public static void Test_NoDataRace_Lazy_ValueConstructor_PublishThenRead()
+    {
+        var published = new Lazy<DataRace>[1];
+        RunSequentially(
+            () => published[0] = new Lazy<DataRace>(new DataRace { Test_DataRace_ValueType_InstanceProperty = 1 }),
+            () => Consume(published[0].Value.Test_DataRace_ValueType_InstanceProperty));
+    }
+
+    public static void Test_DataRace_ConcurrentStack_ConstructorWritesAfterPushingItself()
+    {
+        var stack = new ConcurrentStack<SelfPublishing>();
+        ReadAfterConstructorPublishedItself(stack.Push, stack.TryPop);
+    }
+
+    public static void Test_DataRace_ConcurrentBag_ConstructorWritesAfterAddingItself()
+    {
+        var bag = new ConcurrentBag<SelfPublishing>();
+        ReadAfterConstructorPublishedItself(bag.Add, bag.TryTake);
+    }
+
+    private sealed class SelfPublishing
+    {
+        public int Value;
+
+        public SelfPublishing(Action<SelfPublishing> publish, Action waitUntilTaken)
+        {
+            Value = 1;
+            publish(this);
+            waitUntilTaken();
+            Value = 2;
+        }
+    }
+
+    private static void ReadAfterConstructorPublishedItself(
+        Action<SelfPublishing> publish,
+        TryTake<SelfPublishing> tryTake)
+    {
+        var taken = new int[1];
+        var constructed = new int[1];
+        RunConcurrently(
+            () =>
+            {
+                _ = new SelfPublishing(publish, () => SpinUntilGateOpens(() => Volatile.Read(ref taken[0]) == 1));
+                Volatile.Write(ref constructed[0], 1);
+            },
+            () =>
+            {
+                var instance = SpinUntilTaken(tryTake);
+                Volatile.Write(ref taken[0], 1);
+                SpinUntilGateOpens(() => Volatile.Read(ref constructed[0]) == 1);
+                Consume(instance.Value);
+            });
+    }
+
     private static async Task ReadAfterWhenAnyAsync()
     {
         var instance = new DataRace();

@@ -390,8 +390,8 @@ namespace SharpDetect.E2ETests.Subject
 
         public static void Test_ShadowCallstack_ReflectionInvokedMethodThrowsInsideTaskBody()
         {
-            using var semaphore = new SemaphoreSlim(1, 1);
-            var release = typeof(SemaphoreSlim).GetMethod(nameof(SemaphoreSlim.Release), [typeof(int)])!;
+            using var semaphore = new Semaphore(1, 1);
+            var release = typeof(Semaphore).GetMethod("ReleaseCore", BindingFlags.Instance | BindingFlags.NonPublic)!;
             Task.Run(() =>
             {
                 try
@@ -1765,6 +1765,19 @@ namespace SharpDetect.E2ETests.Subject
                 () => _ = instance.Test_DataRace_ValueType_InstanceField);
         }
 
+        public static void Test_NoDataRace_ReferenceType_Static_CorrectLocks()
+        {
+            var lockObj = new object();
+
+            void WriteUnderLock()
+            {
+                lock (lockObj)
+                    DataRace.Test_DataRace_ReferenceType_Static = new object();
+            }
+
+            RunConcurrently(WriteUnderLock, WriteUnderLock);
+        }
+
         public static void Test_NoDataRace_ReferenceType_Static_ReadReadNoRace()
         {
             DataRace.Test_DataRace_ReferenceType_Static = new object();
@@ -2667,55 +2680,6 @@ namespace SharpDetect.E2ETests.Subject
             releaser.Join();
         }
 
-        public static void Test_SemaphoreSlimMethods_WaitRelease1()
-        {
-            var sem = new SemaphoreSlim(1, 1);
-            sem.Wait();
-            sem.Release();
-        }
-
-        public static void Test_SemaphoreSlimMethods_WaitRelease2()
-        {
-            var sem = new SemaphoreSlim(1, 1);
-            sem.Wait(CancellationToken.None);
-            sem.Release();
-        }
-
-        public static void Test_SemaphoreSlimMethods_WaitRelease3()
-        {
-            var sem = new SemaphoreSlim(1, 1);
-            sem.Wait();
-            sem.Release(releaseCount: 1);
-        }
-
-        public static void Test_SemaphoreSlimMethods_TryWaitRelease1()
-        {
-            var sem = new SemaphoreSlim(1, 1);
-            if (sem.Wait(millisecondsTimeout: Timeout.Infinite))
-                sem.Release();
-        }
-
-        public static void Test_SemaphoreSlimMethods_TryWaitRelease2()
-        {
-            var sem = new SemaphoreSlim(1, 1);
-            if (sem.Wait(timeout: TimeSpan.FromMilliseconds(Timeout.Infinite)))
-                sem.Release();
-        }
-
-        public static void Test_SemaphoreSlimMethods_TryWaitRelease3()
-        {
-            var sem = new SemaphoreSlim(1, 1);
-            if (sem.Wait(millisecondsTimeout: Timeout.Infinite, cancellationToken: CancellationToken.None))
-                sem.Release();
-        }
-
-        public static void Test_SemaphoreSlimMethods_TryWaitRelease4()
-        {
-            var sem = new SemaphoreSlim(1, 1);
-            if (sem.Wait(timeout: TimeSpan.FromMilliseconds(Timeout.Infinite), cancellationToken: CancellationToken.None))
-                sem.Release();
-        }
-
         public static void Test_MutexMethods_WaitOneRelease1()
         {
             using var mutex = new Mutex();
@@ -2803,14 +2767,6 @@ namespace SharpDetect.E2ETests.Subject
             manualResetEvent.Reset();
             manualResetEvent.Set();
             manualResetEvent.WaitOne();
-        }
-
-        public static void Test_LazyMethods_GetValue()
-        {
-            var lazy = new Lazy<object>(() => new object());
-            // The first access materializes the value (slow path), the second one only reads it (fast path)
-            _ = lazy.Value;
-            _ = lazy.Value;
         }
 
         public static void Test_LazyMethods_ValueConstructor()

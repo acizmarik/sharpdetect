@@ -29,23 +29,6 @@ internal static class SyncEventBuilder
             ArgumentInfos: []));
     }
 
-    public static RecordedEvent EnterWithTargetAndCount(
-        uint tid,
-        RecordedEventType type,
-        nuint targetObjectId,
-        int count)
-    {
-        var args = new byte[Unsafe.SizeOf<nuint>() + sizeof(int)];
-        MemoryMarshal.Write(args, in targetObjectId);
-        MemoryMarshal.Write(args.AsSpan()[Unsafe.SizeOf<nuint>()..], in count);
-        return new RecordedEvent(Meta(tid), new MethodEnterWithArgumentsRecordedEvent(
-            ModuleId: Module,
-            MethodToken: Method,
-            Interpretation: (ushort)type,
-            ArgumentValues: args,
-            ArgumentInfos: []));
-    }
-
     public static RecordedEvent EnterWithTargetAndFlag(
         uint tid,
         RecordedEventType type,
@@ -55,25 +38,6 @@ internal static class SyncEventBuilder
         var args = new byte[Unsafe.SizeOf<nuint>() + sizeof(bool)];
         MemoryMarshal.Write(args, in targetObjectId);
         MemoryMarshal.Write(args.AsSpan()[Unsafe.SizeOf<nuint>()..], in flag);
-        return new RecordedEvent(Meta(tid), new MethodEnterWithArgumentsRecordedEvent(
-            ModuleId: Module,
-            MethodToken: Method,
-            Interpretation: (ushort)type,
-            ArgumentValues: args,
-            ArgumentInfos: []));
-    }
-
-    public static RecordedEvent EnterWithTargetCountAndCapacity(
-        uint tid,
-        RecordedEventType type,
-        nuint targetObjectId,
-        int count,
-        int capacity)
-    {
-        var args = new byte[Unsafe.SizeOf<nuint>() + sizeof(int) + sizeof(int)];
-        MemoryMarshal.Write(args, in targetObjectId);
-        MemoryMarshal.Write(args.AsSpan()[Unsafe.SizeOf<nuint>()..], in count);
-        MemoryMarshal.Write(args.AsSpan()[(Unsafe.SizeOf<nuint>() + sizeof(int))..], in capacity);
         return new RecordedEvent(Meta(tid), new MethodEnterWithArgumentsRecordedEvent(
             ModuleId: Module,
             MethodToken: Method,
@@ -98,19 +62,6 @@ internal static class SyncEventBuilder
     {
         var ret = new byte[1];
         MemoryMarshal.Write(ret, in success);
-        return new RecordedEvent(Meta(tid), new MethodExitWithArgumentsRecordedEvent(
-            ModuleId: Module,
-            MethodToken: Method,
-            Interpretation: (ushort)type,
-            ReturnValue: ret,
-            ByRefArgumentValues: [],
-            ByRefArgumentInfos: []));
-    }
-
-    public static RecordedEvent ExitWithReturnedTarget(uint tid, RecordedEventType type, nuint returnedObjectId)
-    {
-        var ret = new byte[Unsafe.SizeOf<nuint>()];
-        MemoryMarshal.Write(ret, in returnedObjectId);
         return new RecordedEvent(Meta(tid), new MethodExitWithArgumentsRecordedEvent(
             ModuleId: Module,
             MethodToken: Method,

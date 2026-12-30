@@ -191,27 +191,6 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_LockMethods_PolyfillOutsideCoreLib):
                     Test_LockMethods_PolyfillOutsideCoreLib();
                     break;
-                case nameof(Test_SemaphoreSlimMethods_WaitRelease1):
-                    Test_SemaphoreSlimMethods_WaitRelease1();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_WaitRelease2):
-                    Test_SemaphoreSlimMethods_WaitRelease2();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_WaitRelease3):
-                    Test_SemaphoreSlimMethods_WaitRelease3();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_TryWaitRelease1):
-                    Test_SemaphoreSlimMethods_TryWaitRelease1();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_TryWaitRelease2):
-                    Test_SemaphoreSlimMethods_TryWaitRelease2();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_TryWaitRelease3):
-                    Test_SemaphoreSlimMethods_TryWaitRelease3();
-                    break;
-                case nameof(Test_SemaphoreSlimMethods_TryWaitRelease4):
-                    Test_SemaphoreSlimMethods_TryWaitRelease4();
-                    break;
                 case nameof(Test_MutexMethods_WaitOneRelease1):
                     Test_MutexMethods_WaitOneRelease1();
                     break;
@@ -247,9 +226,6 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_EventWaitHandleMethods_ManualReset_SetResetSet):
                     Test_EventWaitHandleMethods_ManualReset_SetResetSet();
-                    break;
-                case nameof(Test_LazyMethods_GetValue):
-                    Test_LazyMethods_GetValue();
                     break;
                 case nameof(Test_LazyMethods_ValueConstructor):
                     Test_LazyMethods_ValueConstructor();
@@ -916,6 +892,9 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_DataRace_ObjectInitializerThenPostPublicationWrite):
                     Test_DataRace_ObjectInitializerThenPostPublicationWrite();
                     break;
+                case nameof(Test_NoDataRace_ReferenceType_Static_CorrectLocks):
+                    Test_NoDataRace_ReferenceType_Static_CorrectLocks();
+                    break;
                 case nameof(Test_NoDataRace_ReferenceType_Static_ReadReadNoRace):
                     Test_NoDataRace_ReferenceType_Static_ReadReadNoRace();
                     break;
@@ -1441,6 +1420,15 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered):
                     Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered();
+                    break;
+                case nameof(Test_NoDataRace_Lazy_ValueConstructor_PublishThenRead):
+                    Test_NoDataRace_Lazy_ValueConstructor_PublishThenRead();
+                    break;
+                case nameof(Test_DataRace_ConcurrentStack_ConstructorWritesAfterPushingItself):
+                    Test_DataRace_ConcurrentStack_ConstructorWritesAfterPushingItself();
+                    break;
+                case nameof(Test_DataRace_ConcurrentBag_ConstructorWritesAfterAddingItself):
+                    Test_DataRace_ConcurrentBag_ConstructorWritesAfterAddingItself();
                     break;
                 case nameof(Test_NoDataRace_GeneratedRegex_SharedBetweenThreads):
                     Test_NoDataRace_GeneratedRegex_SharedBetweenThreads();

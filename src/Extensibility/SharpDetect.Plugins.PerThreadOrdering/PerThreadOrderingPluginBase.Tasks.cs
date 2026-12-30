@@ -71,15 +71,7 @@ public abstract partial class PerThreadOrderingPluginBase
         using var frameLease = _callStackTracker.PopFrame(id, moduleId, methodToken);
         var taskObjectId = new ProcessTrackedObjectId(id.ProcessId, frameLease.Frame.Arguments![0].Value.AsTrackedObject);
 
-        if (_waitAsyncTaskToSemaphore.Remove(taskObjectId, out var semaphoreId) && outcome == TaskJoinOutcome.Completed)
-        {
-            // The awaited WaitAsync task completed, so its continuation now holds a permit
-            RaisePermitAcquireReturned(new(id, moduleId, methodToken, semaphoreId, IsSuccess: true, IsAsyncContinuation: true));
-        }
-        else
-        {
-            ProcessTaskJoinFinish(id, taskObjectId, outcome);
-        }
+        ProcessTaskJoinFinish(id, taskObjectId, outcome);
     }
 
     private void OnTaskPromiseComplete(RecordedEventMetadata metadata, MethodEnterWithArgumentsRecordedEvent args)

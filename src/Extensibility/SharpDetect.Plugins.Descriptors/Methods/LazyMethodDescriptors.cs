@@ -17,20 +17,14 @@ public static class LazyMethodDescriptors
             .CaptureParameter(0, Capture.Reference)
             .OnEnter(RecordedEventType.ValuePublicationStore)
             .Build(),
-        CreateLoad("CreateValue", RecordedEventType.ValuePublicationMaybeStoreLoad),
-        CreateLoad("get_Value", RecordedEventType.ValuePublicationLoad),
-    ];
-
-    public static IEnumerable<MethodDescriptor> GetAllMethods() => AllMethods;
-
-    private static MethodDescriptor CreateLoad(string methodName, RecordedEventType exitInterpretation)
-    {
-        return MethodDescriptor.ForInstanceMethod(LazyTypeName, methodName)
+        MethodDescriptor.ForInstanceMethod(LazyTypeName, "get_Value")
             .Returns(Sig.TypeParameter(0))
             .CaptureThis()
             .CaptureReturnValue(Capture.Reference)
             .OnEnter(RecordedEventType.ValuePublicationContainerEnter)
-            .OnExit(exitInterpretation)
-            .Build();
-    }
+            .OnExit(RecordedEventType.ValuePublicationLoad)
+            .Build(),
+    ];
+
+    public static IEnumerable<MethodDescriptor> GetAllMethods() => AllMethods;
 }
