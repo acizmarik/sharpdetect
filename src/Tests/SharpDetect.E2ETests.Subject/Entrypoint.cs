@@ -1436,6 +1436,9 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_NoDataRace_GeneratedRegex_SharedBetweenThreads):
                     Test_NoDataRace_GeneratedRegex_SharedBetweenThreads();
                     break;
+                case nameof(Test_DataRace_Regex_MatchingThreadsStayUnordered):
+                    Test_DataRace_Regex_MatchingThreadsStayUnordered();
+                    break;
                 case nameof(Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue):
                     Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue();
                     break;

@@ -912,6 +912,11 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task DataRace_Regex_MatchingThreadsStayUnordered(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_Regex_MatchingThreadsStayUnordered", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public Task NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue(string sdk, string plugin)
         => AssertDoesNotDetectDataRace("Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue", sdk, plugin);
 

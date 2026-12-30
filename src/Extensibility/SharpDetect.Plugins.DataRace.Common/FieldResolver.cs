@@ -12,6 +12,7 @@ namespace SharpDetect.Plugins.DataRace.Common;
 public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logger)
 {
     private const string LambdaCacheFieldNamePrefix = "<>9__";
+    private const string RegexRunnerTypeName = "System.Text.RegularExpressions.RegexRunner";
     private readonly record struct ResolvedFieldInfo(FieldDef FieldDef, FieldFlags Flags);
     private readonly Dictionary<FieldDefOrRef, ResolvedFieldInfo?> _resolvedFields = [];
     private TypeRef? _threadStaticAttributeTypeRef;
@@ -76,7 +77,8 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
         FieldFlags.IsAsyncStateMachineInternalField |
         FieldFlags.IsTaskOrContinuationInternalField |
         FieldFlags.IsCompilerGeneratedDelegateCache |
-        FieldFlags.IsSynchronizationTypeInternalField;
+        FieldFlags.IsSynchronizationTypeInternalField |
+        FieldFlags.IsRegexRunnerField;
 
     public static bool ShouldExcludeFromAnalysis(
         FieldFlags flags,
@@ -106,6 +108,9 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
 
         if (IsFieldInternalSynchronizationTypeField(fieldDef))
             flags |= FieldFlags.IsSynchronizationTypeInternalField;
+
+        if (IsRegexRunnerField(fieldDef))
+            flags |= FieldFlags.IsRegexRunnerField;
 
         return flags;
     }
@@ -207,6 +212,14 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
         }
 
         return false;
+    }
+
+    // Generated regexes access these fields from user code. Regex lends each runner to one thread at a time
+    private static bool IsRegexRunnerField(FieldDef fieldDef)
+    {
+        var declaringType = fieldDef.DeclaringTypeOrThrow;
+        return declaringType.FullName == RegexRunnerTypeName ||
+               declaringType.BaseType?.FullName == RegexRunnerTypeName;
     }
 
     private static bool IsLambdaCacheField(FieldDef fieldDef)

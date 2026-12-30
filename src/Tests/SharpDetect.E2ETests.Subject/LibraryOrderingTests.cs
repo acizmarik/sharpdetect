@@ -149,6 +149,24 @@ public static partial class Program
             () => regex.IsMatch("abc 456"));
     }
 
+    public static void Test_DataRace_Regex_MatchingThreadsStayUnordered()
+    {
+        var regex = Digits();
+        regex.IsMatch("abc 123");
+        var instance = new DataRace();
+        RunSequentially(
+            () =>
+            {
+                instance.Test_DataRace_ValueType_InstanceProperty = 1;
+                regex.IsMatch("abc 456");
+            },
+            () =>
+            {
+                regex.IsMatch("abc 789");
+                Consume(instance.Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
     public static void Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue()
     {
         var values = Enumerable.Range(0, 5000)
