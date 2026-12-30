@@ -4,20 +4,20 @@
 
 ### Races That Are Not Reported
 
-- Accesses to array elements, to fields of a struct stored inside an object (`holder.Point.X`), and through `ref` parameters are not analyzed.
-- A value-type field used through a method or property call on the field itself is not analyzed, because the call receives the field's address instead of its value. Examples: `h.Count.ToString()`.
-- Assemblies whose names start with `System.` or `Microsoft.` are not analyzed by default, so races inside collections such as `List<T>` are missed. See [`--instrument-system-libraries`](running-analysis-against-executables.md#instrumenting-system-libraries).
 - Code generated at run time (`System.Reflection.Emit`) is not analyzed.
 - Tasks that ran one after another on the same thread-pool thread are treated as ordered.
+- Accesses to array elements, to fields of a struct stored inside an object (`holder.Point.X`), and through `ref` parameters are not analyzed.
+- Using the same library object from two threads can hide a race between them. If its type synchronizes with atomics of its own, for example `ConcurrentStack<T>` or `CancellationTokenSource`.
 - Constructor writes can be missed when the constructor publishes `this` to another thread before writing its fields.
-- Plain reads racing with `Interlocked` or `Volatile` writes are reported only with `ReportPlainReadsRacingWithAtomicWrites` in a [configuration file](running-analysis-with-configuration-file.md#data-race-plugin-options).
 
 ### Reports That May Not Be Real Races
 
 Accesses ordered only by synchronization that is not [supported](supported-primitives.md) are reported as races. Common examples:
 - `SpinLock`, `LazyInitializer`, named wait handles, and `[MethodImpl(MethodImplOptions.Synchronized)]` before .NET 10
 - `Interlocked` and `Volatile` calls on anything other than a field of a class, such as an array element, a field of a struct or a `ref` parameter
-- Value types passed through a concurrent collection or buffered in an unbounded channel, since publication is tracked by object identity
+- Value types passed through a `ConcurrentDictionary`, a `ConcurrentQueue` or an unbounded channel, since publication is tracked by object identity
+- A `foreach` over a `ConcurrentDictionary` that reads a value which replaced the previous value of the same key
+- A `foreach` over a PLINQ query, which reads results while the query is still running
 - Async iterators (`await foreach`, including `ChannelReader.ReadAllAsync`), when the next element is produced on another thread just before the consumer awaits it
 
 ### Overhead

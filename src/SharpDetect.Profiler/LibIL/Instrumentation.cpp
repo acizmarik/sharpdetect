@@ -1,6 +1,7 @@
 // Copyright 2026 Andrej Čižmárik and Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+#include <algorithm>
 #include <cstring>
 #include <deque>
 #include <ranges>
@@ -26,13 +27,37 @@ bool LibProfiler::ShouldSkipInstrumentation(
 	return false;
 }
 
+bool LibProfiler::IsSynchronizationType(
+	IN const ModuleDef& moduleDef,
+	IN const mdTypeDef typeDef,
+	IN const std::vector<std::string>& synchronizationTypes)
+{
+	std::string typeFullName;
+	if (synchronizationTypes.empty() || FAILED(moduleDef.GetTypeFullName(typeDef, typeFullName)))
+		return false;
+
+	typeFullName += '+';
+	return std::ranges::any_of(synchronizationTypes, [&typeFullName](const std::string& listedType)
+	{
+		return typeFullName.starts_with(listedType + '+');
+	});
+}
+
 static bool ShouldSkipFieldAccessInstrumentation(
 	IN const LibProfiler::ModuleDef& moduleDef,
 	IN const ILInstr& instruction,
-	IN const mdToken fieldToken)
+	IN const mdToken fieldToken,
+	IN const LibProfiler::FieldsAccessInstrumentation fieldsAccessInstrumentation)
 {
 	BOOL isVolatile;
-	if (FAILED(LibProfiler::IsVolatile(instruction, &isVolatile)) || isVolatile)
+	if (FAILED(LibProfiler::IsVolatile(instruction, &isVolatile)))
+		isVolatile = TRUE;
+
+	auto const isStatic = instruction.m_opcode == CEE_LDSFLD || instruction.m_opcode == CEE_STSFLD;
+	if (fieldsAccessInstrumentation == LibProfiler::FieldsAccessInstrumentation::InstanceAtomics)
+		return isStatic || !isVolatile;
+
+	if (isVolatile)
 		return false;
 
 	BOOL isExcluded;
@@ -148,13 +173,15 @@ HRESULT LibProfiler::PatchMethodBody(
 	IN const std::unordered_map<mdToken, mdToken>& tokensToPatch,
 	IN const InjectedMethodsMap& injectedMethods,
 	IN const FieldAccessIntrinsicsMap& fieldAccessIntrinsics,
-	IN const BOOL enableFieldsAccessInstrumentation,
-	IN const std::vector<std::string>& skipInstrumentationForAssemblies,
+	IN const FieldsAccessInstrumentation fieldsAccessInstrumentation,
 	IN const BOOL enableStackTraceCollection,
 	IN const std::vector<std::string>& stackTraceFieldPatterns)
 {
-	if (tokensToPatch.empty() && (!enableFieldsAccessInstrumentation || injectedMethods.empty()))
+	if (tokensToPatch.empty() && (fieldsAccessInstrumentation == FieldsAccessInstrumentation::None || injectedMethods.empty()))
 		return E_FAIL;
+
+	// Accesses that only provide ordering are never reported - their stacks are not needed
+	const BOOL captureStackTraces = enableStackTraceCollection && fieldsAccessInstrumentation == FieldsAccessInstrumentation::All;
 
 	static std::atomic<UINT64> instrumentationMark {0};
 
@@ -193,12 +220,9 @@ HRESULT LibProfiler::PatchMethodBody(
 			}
 		}
 
-		if (enableFieldsAccessInstrumentation)
+		if (fieldsAccessInstrumentation != FieldsAccessInstrumentation::None)
 		{
 			auto const fieldToken = static_cast<mdToken>(currentInstruction->m_Arg32);
-			if (ShouldSkipInstrumentation(moduleDef, skipInstrumentationForAssemblies))
-				continue;
-
 			if (currentInstruction->m_opcode == CEE_CALL && !fieldAccessIntrinsics.empty())
 			{
 				// All instantiations of a generic method share the parent that was resolved
@@ -217,7 +241,9 @@ HRESULT LibProfiler::PatchMethodBody(
 				{
 					const auto addressInstruction = currentInstruction->m_pArg0Producer;
 					auto const addressOpcode = addressInstruction != nullptr ? addressInstruction->m_opcode : CEE_COUNT;
-					if (addressOpcode == CEE_LDSFLDA || addressOpcode == CEE_LDFLDA)
+					auto const isAnalyzedStatic = addressOpcode == CEE_LDSFLDA &&
+						fieldsAccessInstrumentation == FieldsAccessInstrumentation::All;
+					if (isAnalyzedStatic || addressOpcode == CEE_LDFLDA)
 					{
 						if (FAILED(ImportLocalVariableSignature(
 							moduleDef,
@@ -248,7 +274,7 @@ HRESULT LibProfiler::PatchMethodBody(
 							moduleDef,
 							mdMethodDef,
 							injectedMethods,
-							enableStackTraceCollection,
+							captureStackTraces,
 							stackTraceFieldPatterns,
 							&lastInstruction)))
 						{
@@ -264,7 +290,7 @@ HRESULT LibProfiler::PatchMethodBody(
 			// Static field access
 			if (currentInstruction->m_opcode == CEE_LDSFLD || currentInstruction->m_opcode == CEE_STSFLD)
 			{
-				if (ShouldSkipFieldAccessInstrumentation(moduleDef, *currentInstruction, fieldToken))
+				if (ShouldSkipFieldAccessInstrumentation(moduleDef, *currentInstruction, fieldToken, fieldsAccessInstrumentation))
 					continue;
 
 				auto const mark = instrumentationMark.fetch_add(CountFieldAccessMarks(*currentInstruction));
@@ -280,7 +306,7 @@ HRESULT LibProfiler::PatchMethodBody(
 					moduleDef,
 					mdMethodDef,
 					injectedMethods,
-					enableStackTraceCollection,
+					captureStackTraces,
 					stackTraceFieldPatterns,
 					&nextInstruction)))
 					{
@@ -291,7 +317,7 @@ HRESULT LibProfiler::PatchMethodBody(
 			// Instance field access
 			if (currentInstruction->m_opcode == CEE_LDFLD || currentInstruction->m_opcode == CEE_STFLD)
 			{
-				if (ShouldSkipFieldAccessInstrumentation(moduleDef, *currentInstruction, fieldToken))
+				if (ShouldSkipFieldAccessInstrumentation(moduleDef, *currentInstruction, fieldToken, fieldsAccessInstrumentation))
 					continue;
 
 				// Import local variable signature if not done yet
@@ -323,7 +349,7 @@ HRESULT LibProfiler::PatchMethodBody(
 					moduleDef,
 					mdMethodDef,
 					injectedMethods,
-					enableStackTraceCollection,
+					captureStackTraces,
 					stackTraceFieldPatterns,
 					&nextInstruction)))
 				{

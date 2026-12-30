@@ -376,6 +376,23 @@ public class MixedAtomicAccessTests
     }
 
     [Fact]
+    public void AtomicAccessInsideSynchronizationType_IsNotRecorded()
+    {
+        // Arrange
+        var harness = new DetectorHarness();
+        var thread = harness.NewThread();
+        var type = harness.NewType("Lazy`1");
+        type.Namespace = "System";
+        var field = harness.NewInstanceField(type, "_state");
+
+        // Act
+        harness.VolatileWrite(thread, field, harness.NewObject());
+
+        // Assert
+        Assert.Equal(0, harness.Detector.GetShadowVariableCount());
+    }
+
+    [Fact]
     public void FinalizerWriteAfterAtomicAccessOnAnotherThread_IsNotRace()
     {
         // Arrange

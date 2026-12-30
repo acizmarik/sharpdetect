@@ -86,6 +86,7 @@ public partial class FastTrackPlugin : PerThreadOrderingPluginBase, IPlugin
                 TypeInjectionDescriptors = SharpDetectHelperTypeDescriptors.GetAllTypes(),
                 _pluginConfiguration.EnableFieldsAccessInstrumentation,
                 _pluginConfiguration.SkipInstrumentationForAssemblies,
+                SynchronizationTypes = WellKnownSynchronizationTypes.All.AddRange(_pluginConfiguration.AdditionalSynchronizationTypes),
                 _pluginConfiguration.EnableStackTraceCollection,
                 _pluginConfiguration.StackTraceCollectionMaxDepth,
                 StackTraceCollectionForFields = _pluginConfiguration.StackTraceCollectionForFields.IsDefault

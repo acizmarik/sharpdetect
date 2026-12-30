@@ -1442,6 +1442,45 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered):
                     Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered();
                     break;
+                case nameof(Test_NoDataRace_GeneratedRegex_SharedBetweenThreads):
+                    Test_NoDataRace_GeneratedRegex_SharedBetweenThreads();
+                    break;
+                case nameof(Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue):
+                    Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue();
+                    break;
+                case nameof(Test_NoDataRace_BlockingCollection_ReadAfterCompleteAdding):
+                    Test_NoDataRace_BlockingCollection_ReadAfterCompleteAdding();
+                    break;
+                case nameof(Test_NoDataRace_ConcurrentDictionary_Enumeration):
+                    Test_NoDataRace_ConcurrentDictionary_Enumeration();
+                    break;
+                case nameof(Test_NoDataRace_ConcurrentStack_PushRangeThenPopRange):
+                    Test_NoDataRace_ConcurrentStack_PushRangeThenPopRange();
+                    break;
+                case nameof(Test_NoDataRace_ObjectPool_ReturnThenGet):
+                    Test_NoDataRace_ObjectPool_ReturnThenGet();
+                    break;
+                case nameof(Test_NoDataRace_Task_WhenAny_AlreadyCompleted):
+                    Test_NoDataRace_Task_WhenAny_AlreadyCompleted();
+                    break;
+                case nameof(Test_NoDataRace_Plinq_ReadResults):
+                    Test_NoDataRace_Plinq_ReadResults();
+                    break;
+                case nameof(Test_NoDataRace_Plinq_EnumerateResults):
+                    Test_NoDataRace_Plinq_EnumerateResults();
+                    break;
+                case nameof(Test_NoDataRace_ReaderWriterLock_ProtectedWriteWrite):
+                    Test_NoDataRace_ReaderWriterLock_ProtectedWriteWrite();
+                    break;
+                case nameof(Test_NoDataRace_SemaphoreSlim_ReadAfterCurrentCount):
+                    Test_NoDataRace_SemaphoreSlim_ReadAfterCurrentCount();
+                    break;
+                case nameof(Test_DataRace_Task_IdDoesNotOrderThreads):
+                    Test_DataRace_Task_IdDoesNotOrderThreads();
+                    break;
+                case nameof(Test_DataRace_ParallelFor_IterationsWriteSameField):
+                    Test_DataRace_ParallelFor_IterationsWriteSameField();
+                    break;
                 case nameof(Test_NoDataRace_Task_WhenAll_ReadAfterAwait):
                     Test_NoDataRace_Task_WhenAll_ReadAfterAwait();
                     break;

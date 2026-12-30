@@ -127,6 +127,10 @@ Data race analysis accepts the following `Analysis.Configuration` properties.
 - `SkipInstrumentationForAssemblies`
   - Array of assembly-name prefixes that are excluded from instrumentation
   - Defaults to `[ "System.", "Microsoft." ]`
+- `AdditionalSynchronizationTypes`
+  - Array of fully-qualified library types (e.g. ``Library.Pool`1``) that synchronize threads with `volatile`, `Volatile` or `Interlocked` instance fields of their own
+  - Extends the built-in list, and matters only for types in assemblies that are excluded from instrumentation
+  - Defaults to `[]`
 - `EnableStackTraceCollection`
   - Capture stack traces for conflicting accesses instead of the single frame
   - Either `true` (default) or `false`

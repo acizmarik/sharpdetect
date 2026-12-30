@@ -1,12 +1,18 @@
 // Copyright 2026 Andrej Čižmárik and Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.ObjectPool;
 using SharpDetect.E2ETests.Subject.Helpers.DataRaces;
 
 namespace SharpDetect.E2ETests.Subject;
 
 public static partial class Program
 {
+    [GeneratedRegex("[0-9]+")]
+    private static partial Regex Digits();
+
     public static void Test_NoDataRace_ThreadPool_PreferLocal()
     {
         var finished = new int[1];
@@ -133,6 +139,215 @@ public static partial class Program
                 cancellation.Token.Register(callback);
                 Consume(instance.Test_DataRace_ValueType_InstanceProperty);
             });
+    }
+
+    public static void Test_NoDataRace_GeneratedRegex_SharedBetweenThreads()
+    {
+        var regex = Digits();
+        RunSequentially(
+            () => regex.IsMatch("abc 123"),
+            () => regex.IsMatch("abc 456"));
+    }
+
+    public static void Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue()
+    {
+        var values = Enumerable.Range(0, 5000)
+            .Select(_ => new Lazy<DataRace>(() => new DataRace { Test_DataRace_ValueType_InstanceProperty = 1 }))
+            .ToArray();
+
+        void ReadAll()
+        {
+            foreach (var value in values)
+                Consume(value.Value.Test_DataRace_ValueType_InstanceProperty);
+        }
+
+        RunConcurrently(ReadAll, ReadAll, ReadAll, ReadAll);
+    }
+
+    public static void Test_NoDataRace_BlockingCollection_ReadAfterCompleteAdding()
+    {
+        using var collection = new BlockingCollection<DataRace>();
+        var instance = new DataRace();
+        RunConcurrently(
+            () =>
+            {
+                instance.Test_DataRace_ValueType_InstanceProperty = 1;
+                collection.CompleteAdding();
+            },
+            () =>
+            {
+                SpinUntilGateOpens(() => collection.IsAddingCompleted);
+                Consume(instance.Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
+    public static void Test_NoDataRace_ConcurrentDictionary_Enumeration()
+    {
+        var dictionary = new ConcurrentDictionary<int, DataRace>();
+        RunSequentially(
+            () => dictionary[1] = new DataRace { Test_DataRace_ValueType_InstanceProperty = 1 },
+            () =>
+            {
+                foreach (var pair in dictionary)
+                    Consume(pair.Value.Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
+    public static void Test_NoDataRace_ConcurrentStack_PushRangeThenPopRange()
+    {
+        var stack = new ConcurrentStack<DataRace>();
+        RunSequentially(
+            () => stack.PushRange([new DataRace { Test_DataRace_ValueType_InstanceProperty = 1 }]),
+            () =>
+            {
+                var popped = new DataRace[1];
+                if (stack.TryPopRange(popped) != 1)
+                    throw new InvalidOperationException("Nothing was pushed.");
+                Consume(popped[0].Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
+    public static void Test_NoDataRace_ObjectPool_ReturnThenGet()
+    {
+        var pool = new DefaultObjectPool<DataRace>(new DefaultPooledObjectPolicy<DataRace>());
+        RunSequentially(
+            () => pool.Return(new DataRace { Test_DataRace_ValueType_InstanceProperty = 1 }),
+            () => Consume(pool.Get().Test_DataRace_ValueType_InstanceProperty));
+    }
+
+    public static void Test_NoDataRace_Task_WhenAny_AlreadyCompleted()
+    {
+        if (!ReadAfterWhenAnyAsync().Wait(WaitTimeout))
+            throw new TimeoutException("The task did not finish.");
+    }
+
+    public static void Test_NoDataRace_Plinq_ReadResults()
+    {
+        var results = Enumerable.Range(0, 1000)
+            .AsParallel()
+            .WithDegreeOfParallelism(2)
+            .Select(value => new DataRace { Test_DataRace_ValueType_InstanceProperty = value })
+            .ToArray();
+
+        foreach (var result in results)
+            Consume(result.Test_DataRace_ValueType_InstanceProperty);
+    }
+
+    public static void Test_NoDataRace_Plinq_EnumerateResults()
+    {
+        var results = Enumerable.Range(0, 20_000)
+            .AsParallel()
+            .WithDegreeOfParallelism(4)
+            .Select(value => new DataRace { Test_DataRace_ValueType_InstanceProperty = value });
+
+        foreach (var result in results)
+            Consume(result.Test_DataRace_ValueType_InstanceProperty);
+    }
+
+    public static void Test_NoDataRace_ReaderWriterLock_ProtectedWriteWrite()
+    {
+        var instance = new DataRace();
+        var readerWriterLock = new ReaderWriterLock();
+
+        void Increment()
+        {
+            readerWriterLock.AcquireWriterLock(WaitTimeout);
+            instance.Test_DataRace_ValueType_InstanceProperty++;
+            readerWriterLock.ReleaseWriterLock();
+        }
+
+        RunSequentially(Increment, Increment);
+    }
+
+    public static void Test_NoDataRace_SemaphoreSlim_ReadAfterCurrentCount()
+    {
+        using var semaphore = new SemaphoreSlim(initialCount: 0);
+        var instance = new DataRace();
+        RunConcurrently(
+            () =>
+            {
+                instance.Test_DataRace_ValueType_InstanceProperty = 1;
+                semaphore.Release();
+            },
+            () =>
+            {
+                SpinUntilGateOpens(() => semaphore.CurrentCount == 1);
+                Consume(instance.Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
+    public static void Test_DataRace_Task_IdDoesNotOrderThreads()
+    {
+        var instance = new DataRace();
+        var first = new Task(() => { });
+        var second = new Task(() => { });
+        RunSequentially(
+            () =>
+            {
+                instance.Test_DataRace_ValueType_InstanceProperty = 1;
+                _ = first.Id;
+            },
+            () =>
+            {
+                _ = second.Id;
+                Consume(instance.Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
+    public static void Test_DataRace_ParallelFor_IterationsWriteSameField()
+    {
+        const int iterations = 256;
+        var caller = Thread.CurrentThread;
+        var instance = new DataRace();
+        var callerHalf = new[] { -1 };
+        var workTaken = new int[1];
+        var callerWrote = new int[1];
+        var workerWrote = false;
+        var callerIterations = 0;
+
+        Parallel.For(0, iterations, new ParallelLoopInterleaving().Options, i =>
+        {
+            var half = i / (iterations / 2);
+            if (Thread.CurrentThread == caller)
+            {
+                callerIterations++;
+                if (callerIterations == 1)
+                {
+                    Volatile.Write(ref callerHalf[0], half);
+                    SpinUntilGateOpens(() => Volatile.Read(ref workTaken[0]) == 1);
+                }
+                else if (callerIterations == 2)
+                {
+                    instance.Test_DataRace_ValueType_InstanceProperty = 2;
+                    Volatile.Write(ref callerWrote[0], 1);
+                }
+
+                return;
+            }
+
+            if (!workerWrote)
+            {
+                workerWrote = true;
+                SpinUntilGateOpens(() => Volatile.Read(ref callerHalf[0]) != -1);
+                instance.Test_DataRace_ValueType_InstanceProperty = 1;
+            }
+            else if (half == Volatile.Read(ref callerHalf[0]) && Volatile.Read(ref workTaken[0]) == 0)
+            {
+                Volatile.Write(ref workTaken[0], 1);
+                SpinUntilGateOpens(() => Volatile.Read(ref callerWrote[0]) == 1);
+            }
+        });
+    }
+
+    private static async Task ReadAfterWhenAnyAsync()
+    {
+        var instance = new DataRace();
+        var task = RunOnDedicatedThread(() => instance.Test_DataRace_ValueType_InstanceProperty = 1);
+        SpinUntilCompleted(task);
+
+        await Task.WhenAny(task, Task.Delay(Timeout.Infinite));
+
+        Consume(instance.Test_DataRace_ValueType_InstanceProperty);
     }
 
     private static void WriteThenReadWhenCanceled(DataRace instance, CancellationToken cancellationToken)

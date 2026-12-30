@@ -39,6 +39,7 @@ namespace Profiler
         std::vector<TypeInjectionDescriptor> typeInjectionDescriptors;
         BOOL enableFieldsAccessInstrumentation;
         std::vector<std::string> skipInstrumentationForAssemblies;
+        std::vector<std::string> synchronizationTypes;
         BOOL enableStackTraceCollection {FALSE};
         UINT stackTraceCollectionMaxDepth {5};
         std::vector<std::string> stackTraceCollectionForFields;

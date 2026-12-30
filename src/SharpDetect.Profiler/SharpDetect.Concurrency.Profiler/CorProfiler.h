@@ -16,6 +16,7 @@
 #include "../LibIPC/Client.h"
 #include "../LibIPC/Messages.h"
 #include "../LibProfilerCore/CorProfilerBase.h"
+#include "../LibIL/Instrumentation.h"
 #include "../LibMetadata/ModuleDef.h"
 #include "../LibMetadata/TypeClassification.h"
 #include "../LibProfilerCore/ObjectsTracker.h"
@@ -118,6 +119,7 @@ namespace Profiler
 			LibIPC::ByteSpanView byRefArgumentValues,
 			LibIPC::ByteSpanView byRefArgumentInfos);
 		HRESULT PatchMethodBody(const LibProfiler::ModuleDef& moduleDef, mdTypeDef mdTypeDef, mdMethodDef mdMethodDef);
+		[[nodiscard]] LibProfiler::FieldsAccessInstrumentation GetFieldsAccessInstrumentation(const LibProfiler::ModuleDef& moduleDef, mdTypeDef mdTypeDef) const;
 		[[nodiscard]] GenericCaptureState ClassifyGenericValueCapture(FunctionID functionId, COR_PRF_FRAME_INFO frameInfo, const MethodDescriptor& descriptor);
 		[[nodiscard]] COR_PRF_FRAME_INFO GetFrameInfo(const EltDecision& decision, COR_PRF_ELT_INFO eltInfo, EltCallbackKind callback) const;
 		[[nodiscard]] bool ShouldSuppressGenericCapture(EltDecision& decision, COR_PRF_ELT_INFO eltInfo, EltCallbackKind callback);

@@ -154,6 +154,10 @@ namespace LibProfiler
 			OUT mdToken* extendsTypeDef,
 			OUT std::string& name) const;
 
+		HRESULT GetTypeFullName(
+			IN mdTypeDef typeDef,
+			OUT std::string& fullName) const;
+
 		HRESULT GetTypeRefProps(
 			IN mdTypeRef typeRef,
 			OUT mdToken* resolutionScope,

@@ -30,6 +30,7 @@ void Profiler::to_json(nlohmann::json& json, const Configuration& descriptor)
     json["additionalData"]["typeInjectionDescriptors"] = descriptor.typeInjectionDescriptors;
     json["additionalData"]["enableFieldsAccessInstrumentation"] = descriptor.enableFieldsAccessInstrumentation;
     json["additionalData"]["skipInstrumentationForAssemblies"] = descriptor.skipInstrumentationForAssemblies;
+    json["additionalData"]["synchronizationTypes"] = descriptor.synchronizationTypes;
     json["additionalData"]["enableStackTraceCollection"] = descriptor.enableStackTraceCollection;
     json["additionalData"]["stackTraceCollectionMaxDepth"] = descriptor.stackTraceCollectionMaxDepth;
     json["additionalData"]["stackTraceCollectionForFields"] = descriptor.stackTraceCollectionForFields;
@@ -86,6 +87,8 @@ void Profiler::from_json(const nlohmann::json& json, Configuration& descriptor)
     descriptor.enableFieldsAccessInstrumentation = additionalData.at("enableFieldsAccessInstrumentation");
     if (additionalData.contains("skipInstrumentationForAssemblies"))
         descriptor.skipInstrumentationForAssemblies = additionalData.at("skipInstrumentationForAssemblies").get<std::vector<std::string>>();
+    if (additionalData.contains("synchronizationTypes"))
+        descriptor.synchronizationTypes = additionalData.at("synchronizationTypes").get<std::vector<std::string>>();
     if (additionalData.contains("enableStackTraceCollection"))
         descriptor.enableStackTraceCollection = additionalData.at("enableStackTraceCollection");
     if (additionalData.contains("stackTraceCollectionMaxDepth"))

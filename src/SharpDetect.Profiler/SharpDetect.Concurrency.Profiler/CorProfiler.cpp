@@ -485,8 +485,7 @@ HRESULT Profiler::CorProfiler::PatchMethodBody(const LibProfiler::ModuleDef& mod
         tokensToRewrite,
         injectedMethods,
         fieldAccessIntrinsics,
-        _configuration.enableFieldsAccessInstrumentation,
-        _configuration.skipInstrumentationForAssemblies,
+        GetFieldsAccessInstrumentation(moduleDef, mdTypeDef),
         _configuration.enableStackTraceCollection,
         _configuration.stackTraceCollectionForFields)))
     {
@@ -500,6 +499,21 @@ HRESULT Profiler::CorProfiler::PatchMethodBody(const LibProfiler::ModuleDef& mod
         mdMethodDef));
 
     return S_OK;
+}
+
+LibProfiler::FieldsAccessInstrumentation Profiler::CorProfiler::GetFieldsAccessInstrumentation(
+    const LibProfiler::ModuleDef& moduleDef,
+    const mdTypeDef mdTypeDef) const
+{
+    using enum LibProfiler::FieldsAccessInstrumentation;
+
+    if (!_configuration.enableFieldsAccessInstrumentation)
+        return None;
+
+    if (!LibProfiler::ShouldSkipInstrumentation(moduleDef, _configuration.skipInstrumentationForAssemblies))
+        return All;
+
+    return LibProfiler::IsSynchronizationType(moduleDef, mdTypeDef, _configuration.synchronizationTypes) ? InstanceAtomics : None;
 }
 
 static BOOL ReloadsArgumentsOnExit(const Profiler::MethodDescriptor& descriptor)

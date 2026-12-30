@@ -25,7 +25,9 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
     private const string ThreadKeyedClocksGap = "Known limitation of thread-keyed clocks: tasks that share a pool thread are ordered by program order, so races between them are missed";
     private const string SynchronizedMethodGap = "Known gap: [MethodImpl(MethodImplOptions.Synchronized)] is not modeled on .NET 8 and .NET 9";
     private const string ValueTypePublicationGap = "Known gap: value publication is keyed by the published object, so a value-type item carries no happens-before edge";
-    private const string UnmodeledRuntimeSynchronizationGap = "Known gap: synchronization implemented inside the runtime libraries with volatile or interlocked fields is not modeled";
+    private const string ParallelQueryMergeGap = "Known gap: results of a PLINQ query enumerated while it still runs are handed over by a runtime type that is not modeled";
+    private const string RuntimeCounterGap = "Known gap: with system libraries instrumented, static counters of the runtime order threads that merely use them";
+    private const string SpinLockGap = "Known gap: SpinLock is not modeled, because it is a struct and atomics on a field of a struct are not recognized";
 
     private static readonly KeyValuePair<string, string>[] SinglePoolWorker =
     [
@@ -895,6 +897,97 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Task_ReadAfterIsCompleted(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Task_ReadAfterIsCompleted", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_GeneratedRegex_SharedBetweenThreads(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_GeneratedRegex_SharedBetweenThreads", sdk, plugin, includeSystemFields: true);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_BlockingCollection_ReadAfterCompleteAdding(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_BlockingCollection_ReadAfterCompleteAdding", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ConcurrentDictionary_Enumeration(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ConcurrentDictionary_Enumeration", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ConcurrentStack_PushRangeThenPopRange(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ConcurrentStack_PushRangeThenPopRange", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ObjectPool_ReturnThenGet(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ObjectPool_ReturnThenGet", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Task_WhenAny_AlreadyCompleted(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Task_WhenAny_AlreadyCompleted", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Plinq_ReadResults(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Plinq_ReadResults", sdk, plugin);
+
+    [Theory(Skip = ParallelQueryMergeGap)]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_Plinq_EnumerateResults(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_Plinq_EnumerateResults", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ReaderWriterLock_ProtectedWriteWrite(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ReaderWriterLock_ProtectedWriteWrite", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_SemaphoreSlim_ReadAfterCurrentCount(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_SemaphoreSlim_ReadAfterCurrentCount", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_Task_IdDoesNotOrderThreads(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_Task_IdDoesNotOrderThreads", sdk, plugin);
+
+    [Theory(Skip = RuntimeCounterGap)]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public async Task CanDetectDataRace_InstrumentedSystemLibraries_Task_IdDoesNotOrderThreads(string sdk, string pluginFullTypeName)
+    {
+        // Arrange
+        var additionalData = TestPluginAdditionalData.CreateWithFieldsAccessInstrumentationEnabled();
+        using var services = E2ETestBuilder
+            .ForSubject("Test_DataRace_Task_IdDoesNotOrderThreads")
+            .WithTestPlugin(pluginFullTypeName)
+            .WithPluginConfiguration(new { SkipInstrumentationForAssemblies = Array.Empty<string>() })
+            .Build(sdk, testOutput, additionalData);
+        var plugin = GetTestPlugin(services);
+        var analysisWorker = services.GetRequiredService<IAnalysisWorker>();
+
+        // Execute
+        await analysisWorker.ExecuteAsync(CancellationToken.None);
+
+        // Assert
+        Assert.NotEmpty(plugin.GetSubjectReports());
+    }
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_ParallelFor_IterationsWriteSameField(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_ParallelFor_IterationsWriteSameField", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public async Task NoDataRace_InstrumentedSystemLibraries_Task_ReadAfterIsCompleted(string sdk, string pluginFullTypeName)
     {
         // Arrange
@@ -1179,7 +1272,7 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
     public Task NoDataRace_ParallelForEach_ReadAfterLoop(string sdk, string plugin)
         => AssertDoesNotDetectDataRace("Test_NoDataRace_ParallelForEach_ReadAfterLoop", sdk, plugin);
 
-    [Theory(Skip = UnmodeledRuntimeSynchronizationGap)]
+    [Theory(Skip = SpinLockGap)]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public Task NoDataRace_SpinLock_ProtectedWriteRead(string sdk, string plugin)
         => AssertDoesNotDetectDataRace("Test_NoDataRace_SpinLock_ProtectedWriteRead", sdk, plugin);
@@ -1263,7 +1356,8 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
         string subjectArgs,
         string sdk,
         string pluginFullTypeName,
-        bool enableStackTraceCollection = false)
+        bool enableStackTraceCollection = false,
+        bool includeSystemFields = false)
     {
         // Arrange
         var additionalData = TestPluginAdditionalData.CreateWithFieldsAccessInstrumentationEnabled();
@@ -1277,11 +1371,13 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
         // Execute
         var outcome = await analysisWorker.ExecuteAsync(CancellationToken.None);
-        var subjectReports = plugin.GetSubjectReports().ToList();
+        var reports = includeSystemFields
+            ? plugin.CreateDiagnostics().GetAllReports()
+            : plugin.GetSubjectReports();
 
         // Assert
         Assert.Empty(outcome.Gaps);
-        Assert.Empty(subjectReports);
+        Assert.Empty(reports);
     }
 
     private ITestPlugin GetTestPlugin(IServiceProvider serviceProvider)

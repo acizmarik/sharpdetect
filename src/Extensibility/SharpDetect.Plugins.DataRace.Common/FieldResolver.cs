@@ -75,7 +75,8 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
         FieldFlags.IsThreadStatic |
         FieldFlags.IsAsyncStateMachineInternalField |
         FieldFlags.IsTaskOrContinuationInternalField |
-        FieldFlags.IsCompilerGeneratedDelegateCache;
+        FieldFlags.IsCompilerGeneratedDelegateCache |
+        FieldFlags.IsSynchronizationTypeInternalField;
 
     public static bool ShouldExcludeFromAnalysis(
         FieldFlags flags,
@@ -102,6 +103,9 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
 
         if (IsFieldDelegateCacheInCompilerGeneratedType(fieldDef))
             flags |= FieldFlags.IsCompilerGeneratedDelegateCache;
+
+        if (IsFieldInternalSynchronizationTypeField(fieldDef))
+            flags |= FieldFlags.IsSynchronizationTypeInternalField;
 
         return flags;
     }
@@ -189,6 +193,17 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
                 return true;
 
             fieldType = fieldType.ResolveTypeDef()?.BaseType;
+        }
+
+        return false;
+    }
+
+    private static bool IsFieldInternalSynchronizationTypeField(FieldDef fieldDef)
+    {
+        for (var type = fieldDef.DeclaringType; type != null; type = type.DeclaringType)
+        {
+            if (WellKnownSynchronizationTypes.All.Contains(type.ReflectionFullName))
+                return true;
         }
 
         return false;

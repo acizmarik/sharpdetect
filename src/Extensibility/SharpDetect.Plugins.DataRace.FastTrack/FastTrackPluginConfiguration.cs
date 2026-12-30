@@ -14,6 +14,7 @@ public sealed class FastTrackPluginConfiguration : PluginOptionsConfiguration, I
     // Instrumentation
     public bool EnableFieldsAccessInstrumentation { get; init; } = true;
     public ImmutableArray<string> SkipInstrumentationForAssemblies { get; init; } = WellKnownModules.SystemModulePrefixes;
+    public ImmutableArray<string> AdditionalSynchronizationTypes { get; init; } = [];
     
     // Stack trace collection
     public bool EnableStackTraceCollection { get; init; } = true;
