@@ -26,7 +26,12 @@ internal sealed class VolatileClockTable(ThreadClockTable threadClocks) : ITrack
         public Dictionary<ProcessThreadId, PendingRelease>? Pending;
     }
 
-    private readonly record struct PendingRelease(VectorClock Clock, long ReleasedAt);
+    private sealed class PendingRelease(VectorClock clock, long releasedAt)
+    {
+        public VectorClock Clock { get; } = clock;
+        public long ReleasedAt { get; } = releasedAt;
+        public VectorClock? Replaced;
+    }
 
     public void Acquire(FieldId fieldId, ProcessTrackedObjectId? objectId, ProcessThreadId threadId)
     {
@@ -58,7 +63,7 @@ internal sealed class VolatileClockTable(ThreadClockTable threadClocks) : ITrack
     public void CompleteRelease(FieldId fieldId, ProcessTrackedObjectId? objectId, ProcessThreadId threadId)
     {
         var location = GetOrCreateLocation(fieldId, objectId);
-        if (location.Pending is { } pending && pending.Remove(threadId, out var release))
+        if (TakePendingRelease(location, threadId) is { } release)
             Commit(location, release);
 
         threadClocks.GetOrCreateSeen(threadId);
@@ -71,8 +76,11 @@ internal sealed class VolatileClockTable(ThreadClockTable threadClocks) : ITrack
         bool stored)
     {
         var location = GetOrCreateLocation(fieldId, objectId);
-        if (location.Pending is not { } pending || !pending.Remove(threadId, out var release))
+        if (TakePendingRelease(location, threadId) is not { } release)
             return null;
+
+        if (release.Replaced is { } replaced)
+            threadClocks.GetOrCreate(threadId).Join(replaced);
 
         if (stored)
         {
@@ -85,6 +93,17 @@ internal sealed class VolatileClockTable(ThreadClockTable threadClocks) : ITrack
 
     public void RemoveTrackedObject(ProcessTrackedObjectId objectId) => _instanceClocks.Remove(objectId);
 
+    private static PendingRelease? TakePendingRelease(LocationClocks location, ProcessThreadId threadId)
+    {
+        if (location.Pending is not { } pending || !pending.Remove(threadId, out var release))
+            return null;
+
+        if (pending.Count == 0)
+            location.Pending = null;
+
+        return release;
+    }
+
     private void Commit(LocationClocks location, PendingRelease release)
     {
         var stamp = threadClocks.NextStamp();
@@ -95,6 +114,12 @@ internal sealed class VolatileClockTable(ThreadClockTable threadClocks) : ITrack
         }
         else
         {
+            if (location.Pending is { } pending)
+            {
+                foreach (var inFlight in pending.Values)
+                    (inFlight.Replaced ??= threadClocks.CreateClock()).Join(location.Committed);
+            }
+
             location.Replaced = location.Committed;
             location.ReplacedAt = stamp;
             location.Committed = release.Clock;
