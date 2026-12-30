@@ -33,7 +33,7 @@ internal sealed class WriteClassifier(
         CapturedStackTrace stack)
     {
         var processId = threadId.ProcessId;
-        var declaringType = fieldDef.DeclaringType;
+        var declaringType = fieldDef.DeclaringTypeOrThrow;
         var isInstantiatorExclusive = UpdateEscapeState(threadId, objectId);
 
         if (IsFinalizationQueued(objectId))

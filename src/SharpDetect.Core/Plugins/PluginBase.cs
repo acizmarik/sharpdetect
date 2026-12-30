@@ -88,7 +88,7 @@ public abstract class PluginBase : RecordedEventActionVisitorBase, IDisposable
             return;
 
         var moduleDef = result.Value;
-        var assemblyDef = moduleDef.Assembly;
+        var assemblyDef = moduleDef.AssemblyOrThrow;
         var culture = assemblyDef.Culture.String;
         Reporter.AddModule(new ModuleInfo(
             assemblyDef.Name,

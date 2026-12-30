@@ -78,7 +78,7 @@ internal sealed class TypeInitializationClocks(
         if (!_slotsByField.TryGetValue(fieldReference, out var slot))
         {
             slot = fieldResolver.TryResolve(threadId.ProcessId, moduleId, fieldToken, out var fieldDef, out _)
-                ? GetSlot(threadId.ProcessId, fieldDef!.DeclaringType)
+                ? GetSlot(threadId.ProcessId, fieldDef!.DeclaringTypeOrThrow)
                 : null;
             _slotsByField.Add(fieldReference, slot);
         }

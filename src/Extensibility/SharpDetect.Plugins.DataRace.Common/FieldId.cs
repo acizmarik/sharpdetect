@@ -13,6 +13,6 @@ namespace SharpDetect.Plugins.DataRace.Common;
 public readonly record struct FieldId(uint ProcessId, FieldDef FieldDef, nuint DeclaringTypeHandle)
 {
     public static FieldId Create(uint processId, FieldDef fieldDef, nuint declaringTypeHandle)
-        => new(processId, fieldDef, fieldDef.IsStatic && fieldDef.DeclaringType.HasGenericParameters ? declaringTypeHandle : 0);
+        => new(processId, fieldDef, fieldDef.IsStatic && fieldDef.DeclaringTypeOrThrow.HasGenericParameters ? declaringTypeHandle : 0);
 }
 

@@ -30,7 +30,7 @@ This software also makes use of various testing and development dependencies (xU
 | .NET Runtime        | .NET Foundation and Contributors | MIT License                | https://github.com/dotnet/runtime                        |
 
 ## License Notices for dnlib
->Copyright (C) 2012-2019 de4dot@gmail.com
+>Copyright (C) 2012-2026 de4dot@gmail.com
 >
 > Permission is hereby granted, free of charge, to any person obtaining
 > a copy of this software and associated documentation files (the
