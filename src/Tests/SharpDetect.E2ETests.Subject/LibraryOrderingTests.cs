@@ -1,6 +1,7 @@
 // Copyright 2026 Andrej Čižmárik and Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.ObjectPool;
@@ -147,6 +148,76 @@ public static partial class Program
         RunSequentially(
             () => regex.IsMatch("abc 123"),
             () => regex.IsMatch("abc 456"));
+    }
+
+    public static void Test_DataRace_Regex_MatchingThreadsStayUnordered()
+    {
+        var regex = Digits();
+        regex.IsMatch("abc 123");
+        var instance = new DataRace();
+        RunSequentially(
+            () =>
+            {
+                instance.Test_DataRace_ValueType_InstanceProperty = 1;
+                regex.IsMatch("abc 456");
+            },
+            () =>
+            {
+                regex.IsMatch("abc 789");
+                Consume(instance.Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
+    public static void Test_DataRace_ArrayPool_RentingThreadsStayUnordered()
+    {
+        RentAndReturnTwoArrays();
+        var instance = new DataRace();
+        RunSequentially(
+            () =>
+            {
+                instance.Test_DataRace_ValueType_InstanceProperty = 1;
+                RentAndReturnTwoArrays();
+            },
+            () =>
+            {
+                RentAndReturnTwoArrays();
+                Consume(instance.Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
+    public static void Test_DataRace_ArrayPool_CompetingThreadsStayUnordered()
+    {
+        const int iterations = 500;
+
+        void RentAndReturnRepeatedly()
+        {
+            for (var i = 0; i < iterations; i++)
+                RentAndReturnTwoArrays();
+        }
+
+        var instance = new DataRace();
+        RunConcurrently(
+            () =>
+            {
+                instance.Test_DataRace_ValueType_InstanceProperty = 1;
+                RentAndReturnRepeatedly();
+            },
+            () =>
+            {
+                RentAndReturnRepeatedly();
+                Consume(instance.Test_DataRace_ValueType_InstanceProperty);
+            },
+            RentAndReturnRepeatedly,
+            RentAndReturnRepeatedly);
+    }
+
+    // A thread caches one array of each size, so the other one goes through the storage shared by all threads
+    private static void RentAndReturnTwoArrays()
+    {
+        var first = ArrayPool<byte>.Shared.Rent(100);
+        var second = ArrayPool<byte>.Shared.Rent(100);
+        ArrayPool<byte>.Shared.Return(first);
+        ArrayPool<byte>.Shared.Return(second);
     }
 
     public static void Test_NoDataRace_Lazy_ReadWhileOtherThreadCreatesValue()

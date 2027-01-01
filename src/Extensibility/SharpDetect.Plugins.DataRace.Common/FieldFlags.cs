@@ -13,5 +13,6 @@ public enum FieldFlags
     IsTaskOrContinuationInternalField = 1 << 4,
     IsCompilerGeneratedDelegateCache = 1 << 5,
     IsSynchronizationTypeInternalField = 1 << 6,
+    IsRegexRunnerField = 1 << 7,
 }
 

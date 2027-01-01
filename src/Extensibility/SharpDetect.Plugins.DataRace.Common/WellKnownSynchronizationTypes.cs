@@ -19,7 +19,6 @@ public static class WellKnownSynchronizationTypes
         "System.Collections.Concurrent.ConcurrentDictionary`2+Node",
         "System.Collections.Concurrent.ConcurrentStack`1",
         "System.Lazy`1",
-        "System.Text.RegularExpressions.Regex",
         "System.Threading.Barrier",
         "System.Threading.CancellationTokenSource",
         "System.Threading.CountdownEvent",

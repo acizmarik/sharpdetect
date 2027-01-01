@@ -26,6 +26,6 @@ internal sealed class PluginHostFactory
             passthrough,
             _loggerFactory.CreateLogger<ReorderingPluginHost>());
 
-        return new NestedLockOperationFilterPluginHost(reordering);
+        return new IgnoredLocksFilterPluginHost(new NestedLockOperationFilterPluginHost(reordering));
     }
 }

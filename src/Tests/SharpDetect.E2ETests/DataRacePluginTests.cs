@@ -29,6 +29,9 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
     private const string RuntimeCounterGap = "Known gap: with system libraries instrumented, static counters of the runtime order threads that merely use them";
     private const string SpinLockGap = "Known gap: SpinLock is not modeled, because it is a struct and atomics on a field of a struct are not recognized";
 
+    private static readonly KeyValuePair<string, string>[] SingleArrayPoolPartition =
+        [new("DOTNET_SYSTEM_BUFFERS_SHAREDARRAYPOOL_MAXPARTITIONCOUNT", "1")];
+
     private static readonly KeyValuePair<string, string>[] SinglePoolWorker =
     [
         new("DOTNET_PROCESSOR_COUNT", "1"),
@@ -909,6 +912,21 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public Task NoDataRace_GeneratedRegex_SharedBetweenThreads(string sdk, string plugin)
         => AssertDoesNotDetectDataRace("Test_NoDataRace_GeneratedRegex_SharedBetweenThreads", sdk, plugin, includeSystemFields: true);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task DataRace_Regex_MatchingThreadsStayUnordered(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_Regex_MatchingThreadsStayUnordered", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task DataRace_ArrayPool_RentingThreadsStayUnordered(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_ArrayPool_RentingThreadsStayUnordered", sdk, plugin, targetEnvironmentVariables: SingleArrayPoolPartition);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task DataRace_ArrayPool_CompetingThreadsStayUnordered(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_ArrayPool_CompetingThreadsStayUnordered", sdk, plugin, targetEnvironmentVariables: SingleArrayPoolPartition);
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
