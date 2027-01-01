@@ -474,6 +474,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
     
     private static bool IsProcessWideMetadata(IRecordedEventArgs eventArgs)
         => eventArgs is
+            AssemblyLoadRecordedEvent or
             ModuleLoadRecordedEvent or
             MethodWrapperInjectionRecordedEvent or
             FieldAccessInstrumentationRecordedEvent;

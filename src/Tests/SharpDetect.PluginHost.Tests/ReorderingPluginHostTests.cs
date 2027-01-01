@@ -1076,6 +1076,7 @@ public class ReorderingPluginHostTests
     public static TheoryData<RecordedEvent> ProcessWideMetadataEvents => new()
     {
         SyncEventBuilder.FieldAccessInstrumentation(T2, instrumentationId: 1),
+        SyncEventBuilder.AssemblyLoad(T2),
         SyncEventBuilder.ModuleLoad(T2),
         SyncEventBuilder.MethodWrapperInjection(T2)
     };
@@ -1109,6 +1110,29 @@ public class ReorderingPluginHostTests
             (T2, RecordedEventType.LockAcquireResult),
             (T2, RecordedEventType.InstanceFieldRead),
         }, recorder.Dispatched.Skip(dispatchedWhileBlocked.Length).Select(ClassifyDispatched));
+    }
+
+    [Fact]
+    public void ReorderingPluginHost_AssemblyAndModuleLoad_OnBlockedThread_KeepTheirOrder()
+    {
+        // Arrange
+        var host = Build(out var recorder);
+        var assemblyLoad = SyncEventBuilder.AssemblyLoad(T2);
+        var moduleLoad = SyncEventBuilder.ModuleLoad(T2);
+
+        // Act
+        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.LockAcquire, L1));
+        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.LockAcquireResult));
+        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.LockAcquire, L1));
+        host.ProcessEvent(SyncEventBuilder.Exit(T2, RecordedEventType.LockAcquireResult)); // deferred
+        host.ProcessEvent(assemblyLoad);
+        host.ProcessEvent(moduleLoad); // refers to the assembly
+        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.LockRelease, L1)); // unblocks T2
+
+        // Assert
+        Assert.Equal(
+            new[] { assemblyLoad, moduleLoad },
+            recorder.Dispatched.Where(e => e.EventArgs is AssemblyLoadRecordedEvent or ModuleLoadRecordedEvent));
     }
 
     private static (uint Tid, RecordedEventType Type) ClassifyDispatched(RecordedEvent e)

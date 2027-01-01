@@ -101,6 +101,11 @@ internal static class SyncEventBuilder
             InstrumentationId: instrumentationId,
             AccessKind: FieldAccessKind.Regular));
 
+    public static RecordedEvent AssemblyLoad(uint tid)
+        => new(Meta(tid), new AssemblyLoadRecordedEvent(
+            AssemblyId: new AssemblyId(1),
+            Name: "Module"));
+
     public static RecordedEvent ModuleLoad(uint tid)
         => new(Meta(tid), new ModuleLoadRecordedEvent(
             ModuleId: Module,
