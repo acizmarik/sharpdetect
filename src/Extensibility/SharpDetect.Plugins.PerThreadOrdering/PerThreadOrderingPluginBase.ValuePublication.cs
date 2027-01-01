@@ -12,13 +12,13 @@ public abstract partial class PerThreadOrderingPluginBase
 {
     private const int ContainerArgumentIndex = 0;
     private const int ValueArgumentIndex = 1;
+    private const int ReplacedValueArgumentIndex = 2;
 
     private void RegisterValuePublicationBindings()
     {
         Bind<MethodEnterWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationContainerEnter, OnValueContainerEntered);
         Bind<MethodEnterWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationStore, OnValueStored);
         Bind<MethodExitWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationLoad, OnValueLoaded);
-        Bind<MethodExitWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationStoreLoad, OnValueStoredAndLoaded);
         Bind<MethodExitWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationLoadByRef, OnValueLoadedByRef);
         Bind<MethodExitWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationMaybeStoreLoad, OnValueMaybeStoredAndLoaded);
     }
@@ -30,19 +30,15 @@ public abstract partial class PerThreadOrderingPluginBase
     {
         var id = new ProcessThreadId(metadata.Pid, metadata.Tid);
         using var arguments = ParseArguments(metadata, args);
-        RaiseValuePublication(
-            id,
-            GetCapturedObject(id, arguments, ContainerArgumentIndex),
-            GetCapturedObject(id, arguments, ValueArgumentIndex),
-            ValuePublicationKind.Store,
-            qualifier: null);
+        var container = GetCapturedObject(id, arguments, ContainerArgumentIndex);
+        if (arguments.Count > ReplacedValueArgumentIndex)
+            RaiseValuePublication(id, container, GetCapturedObject(id, arguments, ReplacedValueArgumentIndex), ValuePublicationKind.Load, qualifier: null);
+
+        RaiseValuePublication(id, container, GetCapturedObject(id, arguments, ValueArgumentIndex), ValuePublicationKind.Store, qualifier: null);
     }
 
     private void OnValueLoaded(RecordedEventMetadata metadata, MethodExitWithArgumentsRecordedEvent args)
         => RaiseFromReturnValue(metadata, args, ValuePublicationKind.Load);
-
-    private void OnValueStoredAndLoaded(RecordedEventMetadata metadata, MethodExitWithArgumentsRecordedEvent args)
-        => RaiseFromReturnValue(metadata, args, ValuePublicationKind.StoreLoad);
 
     private void OnValueMaybeStoredAndLoaded(RecordedEventMetadata metadata, MethodExitWithArgumentsRecordedEvent args)
         => RaiseFromReturnValue(metadata, args, ValuePublicationKind.MaybeStoreLoad);

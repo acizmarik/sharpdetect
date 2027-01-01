@@ -17,6 +17,7 @@ Accesses ordered only by synchronization that is not [supported](supported-primi
 - `Interlocked` and `Volatile` calls on anything other than a field of a class, such as an array element, a field of a struct or a `ref` parameter
 - Value types passed through a `ConcurrentDictionary`, a `ConcurrentQueue` or an unbounded channel, since publication is tracked by object identity
 - A `foreach` over a `ConcurrentDictionary` that reads a value which replaced the previous value of the same key
+- `ConcurrentDictionary.AddOrUpdate` with an update factory that reads the value it replaces
 - A `foreach` over a PLINQ query, which reads results while the query is still running
 - Async iterators (`await foreach`, including `ChannelReader.ReadAllAsync`), when the next element is produced on another thread just before the consumer awaits it
 

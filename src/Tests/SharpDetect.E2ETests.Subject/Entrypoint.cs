@@ -236,6 +236,9 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_ConcurrentDictionaryMethods_LoadByRef):
                     Test_ConcurrentDictionaryMethods_LoadByRef();
                     break;
+                case nameof(Test_ConcurrentDictionaryMethods_GetOrAdd):
+                    Test_ConcurrentDictionaryMethods_GetOrAdd();
+                    break;
                 case nameof(Test_ConcurrentDictionaryMethods_AddOrUpdate):
                     Test_ConcurrentDictionaryMethods_AddOrUpdate();
                     break;
@@ -852,6 +855,24 @@ namespace SharpDetect.E2ETests.Subject
                     break;
                 case nameof(Test_NoDataRace_ConcurrentDictionaryGetOrAddFactoryThenRead):
                     Test_NoDataRace_ConcurrentDictionaryGetOrAddFactoryThenRead();
+                    break;
+                case nameof(Test_NoDataRace_ConcurrentDictionaryContendedGetOrAdd):
+                    Test_NoDataRace_ConcurrentDictionaryContendedGetOrAdd();
+                    break;
+                case nameof(Test_NoDataRace_ConcurrentDictionaryContendedGetOrAddFactory):
+                    Test_NoDataRace_ConcurrentDictionaryContendedGetOrAddFactory();
+                    break;
+                case nameof(Test_NoDataRace_ConcurrentDictionaryContendedGetOrAddFactoryWithArgument):
+                    Test_NoDataRace_ConcurrentDictionaryContendedGetOrAddFactoryWithArgument();
+                    break;
+                case nameof(Test_DataRace_ConcurrentDictionaryGetOrAddPostPublicationWrite):
+                    Test_DataRace_ConcurrentDictionaryGetOrAddPostPublicationWrite();
+                    break;
+                case nameof(Test_NoDataRace_ConcurrentDictionaryAddOrUpdateKeepsReplacedValue):
+                    Test_NoDataRace_ConcurrentDictionaryAddOrUpdateKeepsReplacedValue();
+                    break;
+                case nameof(Test_DataRace_ConcurrentDictionaryAddOrUpdateReplacedValueWrite):
+                    Test_DataRace_ConcurrentDictionaryAddOrUpdateReplacedValueWrite();
                     break;
                 case nameof(Test_NoDataRace_ConcurrentDictionaryMissingKeyThrows):
                     Test_NoDataRace_ConcurrentDictionaryMissingKeyThrows();

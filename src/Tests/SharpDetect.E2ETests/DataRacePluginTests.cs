@@ -265,6 +265,36 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ConcurrentDictionaryContendedGetOrAdd(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ConcurrentDictionaryContendedGetOrAdd", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ConcurrentDictionaryContendedGetOrAddFactory(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ConcurrentDictionaryContendedGetOrAddFactory", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ConcurrentDictionaryContendedGetOrAddFactoryWithArgument(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ConcurrentDictionaryContendedGetOrAddFactoryWithArgument", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_ConcurrentDictionaryGetOrAddPostPublicationWrite(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_ConcurrentDictionaryGetOrAddPostPublicationWrite", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_ConcurrentDictionaryAddOrUpdateKeepsReplacedValue(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_ConcurrentDictionaryAddOrUpdateKeepsReplacedValue", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_ConcurrentDictionaryAddOrUpdateReplacedValueWrite(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_ConcurrentDictionaryAddOrUpdateReplacedValueWrite", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public Task NoDataRace_ConcurrentDictionaryMissingKeyThrows(string sdk, string plugin)
         => AssertDoesNotDetectDataRace("Test_NoDataRace_ConcurrentDictionaryMissingKeyThrows", sdk, plugin);
 

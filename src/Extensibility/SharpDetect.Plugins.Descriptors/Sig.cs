@@ -40,6 +40,9 @@ public static class Sig
     public static ArgumentTypeDescriptor GenericValueType(string genericTypeName, params ArgumentTypeDescriptor[] typeArguments)
         => ArgumentTypeDescriptor.CreateGenericValueTypeInst(genericTypeName, typeArguments);
 
+    public static ArgumentTypeDescriptor Nullable(ArgumentTypeDescriptor underlyingType)
+        => ArgumentTypeDescriptor.CreateGenericValueTypeInst("System.Nullable`1", underlyingType);
+
     public static ArgumentTypeDescriptor TypeParameter(int index)
         => ArgumentTypeDescriptor.CreateGenericTypeParam(index);
 
