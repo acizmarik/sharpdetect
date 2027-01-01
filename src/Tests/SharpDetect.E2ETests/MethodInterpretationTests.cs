@@ -817,7 +817,6 @@ public class MethodInterpretationTests(ITestOutputHelper testOutput)
             .Where(load => load.Container == stores[0].Container)
             .ToList();
         Assert.NotEmpty(loads);
-        Assert.Empty(ValuePublications(events, RecordedEventType.ValuePublicationMaybeStoreLoad, args.Target.Args.Single(), plugin));
         Assert.All(loads, load => Assert.Equal(stores[0].Value, load.Value));
     }
 

@@ -31,8 +31,6 @@ internal sealed class PublicationTracker(ThreadClockTable threadClocks) : ITrack
         {
             switch (mode)
             {
-                case PublicationMode.KeepFirst:
-                    return;
                 case PublicationMode.Join:
                     publicationVc.Join(threadVc);
                     break;

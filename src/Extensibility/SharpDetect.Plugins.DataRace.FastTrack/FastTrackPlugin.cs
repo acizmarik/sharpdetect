@@ -336,10 +336,6 @@ public partial class FastTrackPlugin : PerThreadOrderingPluginBase, IPlugin
             case ValuePublicationKind.Load:
                 _detector.RecordValueObserved(args.ProcessThreadId, slot);
                 break;
-            case ValuePublicationKind.MaybeStoreLoad:
-                _detector.RecordValuePublished(args.ProcessThreadId, slot, PublicationMode.KeepFirst);
-                _detector.RecordValueObserved(args.ProcessThreadId, slot);
-                break;
         }
     }
 

@@ -131,24 +131,6 @@ public class PublicationClassificationTests
     }
 
     [Fact]
-    public void StoreLoadOnBothSides_EstablishesHappensBeforeEdge_IsNotReported()
-    {
-        // Arrange
-        var init = _metadata.AddMethod(_metadata.AddType("Initializer"), "Init");
-        var read = _metadata.AddMethod(_metadata.AddType("Consumer"), "Consume");
-
-        // Act
-        Write(Publisher, init);
-        _detector.RecordValuePublished(Publisher, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
-        _detector.RecordValueObserved(Publisher, new PublicationSlot(Container, Value));
-        _detector.RecordValuePublished(Observer, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
-        _detector.RecordValueObserved(Observer, new PublicationSlot(Container, Value));
-
-        // Assert
-        Assert.False(ReadIsRace(Observer, read));
-    }
-
-    [Fact]
     public void RepeatedUnconditionalStore_DoesCreateHappensBeforeEdge_IsNotReported()
     {
         // Arrange
@@ -167,7 +149,7 @@ public class PublicationClassificationTests
     }
 
     [Fact]
-    public void RepeatedStoreLoad_DoesNotCreateObserverToObserverEdge_UnrelatedRaceIsStillReported()
+    public void RepeatedLoad_DoesNotCreateObserverToObserverEdge_UnrelatedRaceIsStillReported()
     {
         // Arrange
         var mutate = _metadata.AddMethod(_metadata.AddType("Mutator"), "Mutate");
@@ -175,12 +157,10 @@ public class PublicationClassificationTests
         var unrelated = new ProcessTrackedObjectId(TestMetadata.ProcessId, new TrackedObjectId(200));
 
         // Act
-        _detector.RecordValuePublished(Publisher, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
+        _detector.RecordValuePublished(Publisher, new PublicationSlot(Container, Value), PublicationMode.Replace);
         _detector.RecordValueObserved(Publisher, new PublicationSlot(Container, Value));
         _detector.RecordWrite(Mutator, methodOffset: 0, _field, unrelated, declaringTypeHandle: 0, Stack(mutate));
-        _detector.RecordValuePublished(Mutator, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
         _detector.RecordValueObserved(Mutator, new PublicationSlot(Container, Value));
-        _detector.RecordValuePublished(Observer, new PublicationSlot(Container, Value), PublicationMode.KeepFirst);
         _detector.RecordValueObserved(Observer, new PublicationSlot(Container, Value));
 
         // Assert

@@ -7,6 +7,5 @@ internal enum PublicationMode
 {
     Unknown = 0,
     Replace,
-    KeepFirst,
     Join
 }

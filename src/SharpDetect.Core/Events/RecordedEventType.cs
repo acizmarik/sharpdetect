@@ -131,7 +131,6 @@ public enum RecordedEventType : ushort
     ValuePublicationStore = 220,
     ValuePublicationLoad = 221,
     ValuePublicationLoadByRef = 223,
-    ValuePublicationMaybeStoreLoad = 224,
     ValuePublicationContainerEnter = 225,
     CancellationCallbackRegister = 226,
     CancellationCallbackInvoke = 227,

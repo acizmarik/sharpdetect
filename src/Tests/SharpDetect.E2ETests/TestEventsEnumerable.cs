@@ -161,7 +161,6 @@ public sealed class TestEventsEnumerable : IEnumerable<IEvent<ulong, RecordedEve
         ValuePublicationKind.Store => RecordedEventType.ValuePublicationStore,
         ValuePublicationKind.JoiningStore => RecordedEventType.CancellationCallbackRegister,
         ValuePublicationKind.Load => RecordedEventType.ValuePublicationLoad,
-        ValuePublicationKind.MaybeStoreLoad => RecordedEventType.ValuePublicationMaybeStoreLoad,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unrecognized value publication kind.")
     };
     

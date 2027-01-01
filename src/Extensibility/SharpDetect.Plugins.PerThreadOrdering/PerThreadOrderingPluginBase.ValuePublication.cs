@@ -20,7 +20,6 @@ public abstract partial class PerThreadOrderingPluginBase
         Bind<MethodEnterWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationStore, OnValueStored);
         Bind<MethodExitWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationLoad, OnValueLoaded);
         Bind<MethodExitWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationLoadByRef, OnValueLoadedByRef);
-        Bind<MethodExitWithArgumentsRecordedEvent>(RecordedEventType.ValuePublicationMaybeStoreLoad, OnValueMaybeStoredAndLoaded);
     }
 
     private void OnValueContainerEntered(RecordedEventMetadata metadata, MethodEnterWithArgumentsRecordedEvent args)
@@ -39,9 +38,6 @@ public abstract partial class PerThreadOrderingPluginBase
 
     private void OnValueLoaded(RecordedEventMetadata metadata, MethodExitWithArgumentsRecordedEvent args)
         => RaiseFromReturnValue(metadata, args, ValuePublicationKind.Load);
-
-    private void OnValueMaybeStoredAndLoaded(RecordedEventMetadata metadata, MethodExitWithArgumentsRecordedEvent args)
-        => RaiseFromReturnValue(metadata, args, ValuePublicationKind.MaybeStoreLoad);
 
     private void OnValueLoadedByRef(RecordedEventMetadata metadata, MethodExitWithArgumentsRecordedEvent args)
     {
