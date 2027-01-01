@@ -7,7 +7,7 @@
 - Code generated at run time (`System.Reflection.Emit`) is not analyzed.
 - Tasks that ran one after another on the same thread-pool thread are treated as ordered.
 - Accesses to array elements, to fields of a struct stored inside an object (`holder.Point.X`), and through `ref` parameters are not analyzed.
-- Using the same library object from two threads can hide a race between them. If its type synchronizes with atomics of its own, for example `ConcurrentStack<T>` or `CancellationTokenSource`.
+- Using the same library object from two threads can hide a race between them. If its type synchronizes with atomics of its own, for example `ConcurrentStack<T>` or `CountdownEvent`.
 - Constructor writes can be missed when the constructor publishes `this` to another thread before writing its fields.
 
 ### Reports That May Not Be Real Races

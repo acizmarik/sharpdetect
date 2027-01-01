@@ -935,6 +935,26 @@ public class DataRacePluginTests(ITestOutputHelper testOutput)
 
     [Theory]
     [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_CancellationToken_FirstRegisteringThreadsStayUnordered(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_CancellationToken_FirstRegisteringThreadsStayUnordered", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task CanDetectDataRace_CancellationToken_FirstLinkingThreadsStayUnordered(string sdk, string plugin)
+        => AssertDetectsDataRace("Test_DataRace_CancellationToken_FirstLinkingThreadsStayUnordered", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_CancellationToken_WriteBeforeFirstRegister(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_CancellationToken_WriteBeforeFirstRegister", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
+    public Task NoDataRace_CancellationToken_DisposeWaitsForCallback(string sdk, string plugin)
+        => AssertDoesNotDetectDataRace("Test_NoDataRace_CancellationToken_DisposeWaitsForCallback", sdk, plugin);
+
+    [Theory]
+    [MemberData(nameof(SdkVersions.AllWithFastTrackOnly), MemberType = typeof(SdkVersions))]
     public Task NoDataRace_Task_ReadAfterIsCompleted(string sdk, string plugin)
         => AssertDoesNotDetectDataRace("Test_NoDataRace_Task_ReadAfterIsCompleted", sdk, plugin);
 

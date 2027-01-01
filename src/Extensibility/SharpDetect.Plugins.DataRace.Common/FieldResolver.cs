@@ -87,6 +87,9 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
         return (flags & ExcludeFromAnalysisMask) != 0;
     }
 
+    public static bool CanOrderThreads(FieldFlags flags)
+        => (flags & FieldFlags.IsNonOrderingField) == 0;
+
     private FieldFlags ComputeFieldFlags(FieldDef fieldDef)
     {
         var flags = FieldFlags.None;
@@ -111,6 +114,9 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
 
         if (IsRegexRunnerField(fieldDef))
             flags |= FieldFlags.IsRegexRunnerField;
+
+        if (IsNonOrderingField(fieldDef))
+            flags |= FieldFlags.IsNonOrderingField;
 
         return flags;
     }
@@ -212,6 +218,12 @@ public sealed class FieldResolver(IMetadataContext metadataContext, ILogger logg
         }
 
         return false;
+    }
+
+    private static bool IsNonOrderingField(FieldDef fieldDef)
+    {
+        return WellKnownSynchronizationTypes.NonOrderingFields.Contains(
+            (fieldDef.DeclaringTypeOrThrow.ReflectionFullName, fieldDef.Name.String));
     }
 
     // Generated regexes access these fields from user code. Regex lends each runner to one thread at a time

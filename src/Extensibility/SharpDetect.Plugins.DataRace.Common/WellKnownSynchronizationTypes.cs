@@ -33,4 +33,10 @@ public static class WellKnownSynchronizationTypes
         // Parallel.For and Parallel.ForEach
         "System.Threading.Tasks.TaskReplicator+Replica"
     ];
+
+    // Fields of the types above whose atomics only publish internal state, so they must not order threads
+    public static readonly ImmutableArray<(string TypeName, string FieldName)> NonOrderingFields =
+    [
+        ("System.Threading.CancellationTokenSource", "_registrations")
+    ];
 }

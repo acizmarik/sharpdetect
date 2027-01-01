@@ -142,6 +142,68 @@ public static partial class Program
             });
     }
 
+    public static void Test_DataRace_CancellationToken_FirstRegisteringThreadsStayUnordered()
+    {
+        using var cancellation = new CancellationTokenSource();
+        // Created here, because the first use of a lambda can initialize a type, which orders threads
+        var callback = () => { };
+        WriteAndReadAroundUseOfToken(() => cancellation.Token.Register(callback));
+    }
+
+    public static void Test_DataRace_CancellationToken_FirstLinkingThreadsStayUnordered()
+    {
+        using var cancellation = new CancellationTokenSource();
+        WriteAndReadAroundUseOfToken(() => CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token).Dispose());
+    }
+
+    private static void WriteAndReadAroundUseOfToken(Action useToken)
+    {
+        var instance = new DataRace();
+        RunSequentially(
+            () =>
+            {
+                instance.Test_DataRace_ValueType_InstanceProperty = 1;
+                useToken();
+            },
+            () =>
+            {
+                useToken();
+                Consume(instance.Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
+    public static void Test_NoDataRace_CancellationToken_WriteBeforeFirstRegister()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var instance = new DataRace();
+        RunSequentially(
+            () => WriteThenReadWhenCanceled(instance, cancellation.Token),
+            cancellation.Cancel);
+    }
+
+    public static void Test_NoDataRace_CancellationToken_DisposeWaitsForCallback()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var instance = new DataRace();
+        var callbackStarted = new int[1];
+        var disposeStarted = new int[1];
+        var registration = cancellation.Token.Register(() =>
+        {
+            Volatile.Write(ref callbackStarted[0], 1);
+            SpinUntilGateOpens(() => Volatile.Read(ref disposeStarted[0]) == 1);
+            instance.Test_DataRace_ValueType_InstanceProperty = 1;
+        });
+        RunConcurrently(
+            cancellation.Cancel,
+            () =>
+            {
+                SpinUntilGateOpens(() => Volatile.Read(ref callbackStarted[0]) == 1);
+                Volatile.Write(ref disposeStarted[0], 1);
+                registration.Dispose();
+                Consume(instance.Test_DataRace_ValueType_InstanceProperty);
+            });
+    }
+
     public static void Test_NoDataRace_GeneratedRegex_SharedBetweenThreads()
     {
         var regex = Digits();

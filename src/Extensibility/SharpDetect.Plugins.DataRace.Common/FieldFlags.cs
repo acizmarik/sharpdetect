@@ -14,5 +14,6 @@ public enum FieldFlags
     IsCompilerGeneratedDelegateCache = 1 << 5,
     IsSynchronizationTypeInternalField = 1 << 6,
     IsRegexRunnerField = 1 << 7,
+    IsNonOrderingField = 1 << 8,
 }
 

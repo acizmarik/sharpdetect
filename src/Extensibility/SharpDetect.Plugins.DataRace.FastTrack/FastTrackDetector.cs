@@ -244,7 +244,7 @@ internal sealed class FastTrackDetector
     {
         var moduleId = stack.Top.ModuleId;
         AcquireTypeInitialization(threadId, moduleId, fieldToken, objectId);
-        if (!TryResolveField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out var isAnalyzed))
+        if (!TryResolveOrderingField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out var isAnalyzed))
             return null;
 
         _volatileClocks.Acquire(fieldId, objectId, threadId);
@@ -265,7 +265,7 @@ internal sealed class FastTrackDetector
     {
         var moduleId = stack.Top.ModuleId;
         AcquireTypeInitialization(threadId, moduleId, fieldToken, objectId);
-        if (!TryResolveField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out var isAnalyzed))
+        if (!TryResolveOrderingField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out var isAnalyzed))
             return null;
 
         var threadVc = _threadClocks.GetOrCreate(threadId);
@@ -283,7 +283,7 @@ internal sealed class FastTrackDetector
         ProcessTrackedObjectId? objectId,
         nuint declaringTypeHandle)
     {
-        if (TryResolveField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out _))
+        if (TryResolveOrderingField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out _))
             _volatileClocks.CompleteRelease(fieldId, objectId, threadId);
     }
 
@@ -295,7 +295,7 @@ internal sealed class FastTrackDetector
         nuint declaringTypeHandle)
     {
         AcquireTypeInitialization(threadId, moduleId, fieldToken, objectId);
-        if (!TryResolveField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out var isAnalyzed))
+        if (!TryResolveOrderingField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out var isAnalyzed))
             return;
 
         if (isAnalyzed)
@@ -674,7 +674,7 @@ internal sealed class FastTrackDetector
     {
         var moduleId = stack.Top.ModuleId;
         AcquireTypeInitialization(threadId, moduleId, fieldToken, objectId);
-        if (!TryResolveField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out var isAnalyzed))
+        if (!TryResolveOrderingField(threadId.ProcessId, moduleId, fieldToken, declaringTypeHandle, out var fieldId, out var isAnalyzed))
             return null;
 
         var releaseVc = _volatileClocks.CompleteProvisionalRelease(fieldId, objectId, threadId, stored);
@@ -690,7 +690,7 @@ internal sealed class FastTrackDetector
         return RecordAtomicAccess(threadId, methodOffset, fieldId, objectId, accessVc.GetEpoch(threadId), accessVc, stored, stack, operation);
     }
 
-    private bool TryResolveField(
+    private bool TryResolveOrderingField(
         uint processId,
         ModuleId moduleId,
         MdToken fieldToken,
@@ -698,7 +698,8 @@ internal sealed class FastTrackDetector
         out FieldId fieldId,
         out bool isAnalyzed)
     {
-        if (!_fieldResolver.TryResolve(processId, moduleId, fieldToken, out var fieldDef, out var fieldFlags))
+        if (!_fieldResolver.TryResolve(processId, moduleId, fieldToken, out var fieldDef, out var fieldFlags) ||
+            !FieldResolver.CanOrderThreads(fieldFlags))
         {
             fieldId = default;
             isAnalyzed = false;

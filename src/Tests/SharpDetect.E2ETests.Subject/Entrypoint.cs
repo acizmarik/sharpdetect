@@ -1445,6 +1445,18 @@ namespace SharpDetect.E2ETests.Subject
                 case nameof(Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered):
                     Test_DataRace_CancellationToken_RegisteringThreadsStayUnordered();
                     break;
+                case nameof(Test_DataRace_CancellationToken_FirstRegisteringThreadsStayUnordered):
+                    Test_DataRace_CancellationToken_FirstRegisteringThreadsStayUnordered();
+                    break;
+                case nameof(Test_DataRace_CancellationToken_FirstLinkingThreadsStayUnordered):
+                    Test_DataRace_CancellationToken_FirstLinkingThreadsStayUnordered();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_WriteBeforeFirstRegister):
+                    Test_NoDataRace_CancellationToken_WriteBeforeFirstRegister();
+                    break;
+                case nameof(Test_NoDataRace_CancellationToken_DisposeWaitsForCallback):
+                    Test_NoDataRace_CancellationToken_DisposeWaitsForCallback();
+                    break;
                 case nameof(Test_NoDataRace_Lazy_ValueConstructor_PublishThenRead):
                     Test_NoDataRace_Lazy_ValueConstructor_PublishThenRead();
                     break;
