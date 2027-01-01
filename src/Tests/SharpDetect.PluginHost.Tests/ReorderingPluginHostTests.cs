@@ -1073,6 +1073,44 @@ public class ReorderingPluginHostTests
         Assert.Equal(3, logger.Entries.Count(e => e.Level == LogLevel.Warning && e.Message.Contains("pending queue")));
     }
 
+    public static TheoryData<RecordedEvent> ProcessWideMetadataEvents => new()
+    {
+        SyncEventBuilder.FieldAccessInstrumentation(T2, instrumentationId: 1),
+        SyncEventBuilder.ModuleLoad(T2),
+        SyncEventBuilder.MethodWrapperInjection(T2)
+    };
+
+    [Theory]
+    [MemberData(nameof(ProcessWideMetadataEvents))]
+    public void ReorderingPluginHost_ProcessWideMetadata_OnBlockedThread_NotDeferred(RecordedEvent metadataEvent)
+    {
+        // Arrange
+        var host = Build(out var recorder);
+
+        // Act
+        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.LockAcquire, L1));
+        host.ProcessEvent(SyncEventBuilder.Exit(T1, RecordedEventType.LockAcquireResult));
+        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T2, RecordedEventType.LockAcquire, L1));
+        host.ProcessEvent(SyncEventBuilder.Exit(T2, RecordedEventType.LockAcquireResult)); // deferred
+        host.ProcessEvent(SyncEventBuilder.FieldRead(T2)); // deferred
+        var state = host.ProcessEvent(metadataEvent);
+        host.ProcessEvent(SyncEventBuilder.FieldRead(T1)); // may already depend on the metadata
+        var dispatchedWhileBlocked = recorder.Dispatched.ToArray();
+        host.ProcessEvent(SyncEventBuilder.EnterWithTarget(T1, RecordedEventType.LockRelease, L1)); // unblocks T2
+
+        // Assert
+        Assert.Equal(RecordedEventState.Executed, state);
+        Assert.Same(metadataEvent, dispatchedWhileBlocked[^2]);
+        Assert.Equal((T1, RecordedEventType.InstanceFieldRead), ClassifyDispatched(dispatchedWhileBlocked[^1]));
+        Assert.Single(recorder.Dispatched, metadataEvent);
+        Assert.Equal(new[]
+        {
+            (T1, RecordedEventType.LockRelease),
+            (T2, RecordedEventType.LockAcquireResult),
+            (T2, RecordedEventType.InstanceFieldRead),
+        }, recorder.Dispatched.Skip(dispatchedWhileBlocked.Length).Select(ClassifyDispatched));
+    }
+
     private static (uint Tid, RecordedEventType Type) ClassifyDispatched(RecordedEvent e)
     {
         var tid = e.Metadata.Tid.Value;
