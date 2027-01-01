@@ -101,6 +101,25 @@ internal static class SyncEventBuilder
             InstrumentationId: instrumentationId,
             AccessKind: FieldAccessKind.Regular));
 
+    public static RecordedEvent AssemblyLoad(uint tid)
+        => new(Meta(tid), new AssemblyLoadRecordedEvent(
+            AssemblyId: new AssemblyId(1),
+            Name: "Module"));
+
+    public static RecordedEvent ModuleLoad(uint tid)
+        => new(Meta(tid), new ModuleLoadRecordedEvent(
+            ModuleId: Module,
+            AssemblyId: new AssemblyId(1),
+            Path: "Module.dll"));
+
+    public static RecordedEvent MethodWrapperInjection(uint tid)
+        => new(Meta(tid), new MethodWrapperInjectionRecordedEvent(
+            ModuleId: Module,
+            TypeToken: new MdTypeDef(0x02000001),
+            WrappedMethodToken: Method,
+            WrapperMethodToken: new MdMethodDef(0x06000002),
+            WrapperMethodName: "Wrapper"));
+
     public static RecordedEvent ProfilerDestroy(uint tid)
         => new(Meta(tid), new ProfilerDestroyRecordedEvent(DroppedRecords: 0));
 

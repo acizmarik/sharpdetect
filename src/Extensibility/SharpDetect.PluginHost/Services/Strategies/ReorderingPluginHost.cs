@@ -60,6 +60,10 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
                 return HandleThreadDestroy(recordedEvent, destroy);
             }
 
+            // Other threads may already depend on process-wide metadata - do not hold it back with this thread
+            if (IsProcessWideMetadata(recordedEvent.EventArgs))
+                return inner.ProcessEvent(recordedEvent);
+
             if (recordedEvent.EventArgs is MethodEnterWithArgumentsRecordedEvent deferredEnter &&
                 (RecordedEventType)deferredEnter.Interpretation == RecordedEventType.ThreadStartCore)
             {
@@ -468,6 +472,13 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
         return defaultValue;
     }
     
+    private static bool IsProcessWideMetadata(IRecordedEventArgs eventArgs)
+        => eventArgs is
+            AssemblyLoadRecordedEvent or
+            ModuleLoadRecordedEvent or
+            MethodWrapperInjectionRecordedEvent or
+            FieldAccessInstrumentationRecordedEvent;
+
     private static bool TryPeekTarget(ShadowThread thread, out ProcessTrackedObjectId target)
     {
         if (thread.SyncTargetStack.Count == 0)
