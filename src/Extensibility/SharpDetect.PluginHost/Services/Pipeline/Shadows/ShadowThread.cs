@@ -5,7 +5,7 @@ using System.Diagnostics;
 using SharpDetect.Core.Events;
 using SharpDetect.Core.Plugins;
 
-namespace SharpDetect.PluginHost.Services.Strategies.Shadows;
+namespace SharpDetect.PluginHost.Services.Pipeline.Shadows;
 
 internal sealed class ShadowThread(ProcessThreadId id)
 {

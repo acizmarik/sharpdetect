@@ -6,12 +6,12 @@ using SharpDetect.Core.Events;
 using SharpDetect.Core.Events.Profiler;
 using SharpDetect.Core.Plugins;
 using SharpDetect.Core.Reporting.Model;
-using SharpDetect.PluginHost.Services.Strategies;
+using SharpDetect.PluginHost.Services;
 using Xunit;
 
 namespace SharpDetect.PluginHost.Tests;
 
-public class PassthroughPluginHostTests
+public class PipelinePluginHostTests
 {
     private const uint NativeThread = 0;
     private const uint ManagedThread = 1;
@@ -26,11 +26,11 @@ public class PassthroughPluginHostTests
 
     [Theory]
     [MemberData(nameof(GarbageCollectionEvents))]
-    public void PassthroughPluginHost_GarbageCollectionEventFromNativeThread_ReachesPlugin(IRecordedEventArgs args)
+    public void PipelinePluginHost_GarbageCollectionEventFromNativeThread_ReachesPlugin(IRecordedEventArgs args)
     {
         // Arrange
         var plugin = new RecordingPlugin();
-        using var host = new PassthroughPluginHost(plugin, NullLogger<PassthroughPluginHost>.Instance);
+        using var host = new PipelinePluginHost(plugin, NullLoggerFactory.Instance);
 
         // Act
         var state = host.ProcessEvent(new RecordedEvent(SyncEventBuilder.Meta(NativeThread), args));
@@ -41,11 +41,11 @@ public class PassthroughPluginHostTests
     }
 
     [Fact]
-    public void PassthroughPluginHost_GarbageCollectionEventFromManagedThread_ReachesPlugin()
+    public void PipelinePluginHost_GarbageCollectionEventFromManagedThread_ReachesPlugin()
     {
         // Arrange
         var plugin = new RecordingPlugin();
-        using var host = new PassthroughPluginHost(plugin, NullLogger<PassthroughPluginHost>.Instance);
+        using var host = new PipelinePluginHost(plugin, NullLoggerFactory.Instance);
         var collected = SyncEventBuilder.GarbageCollected(ManagedThread, 0x1000);
 
         // Act
@@ -57,11 +57,11 @@ public class PassthroughPluginHostTests
     }
 
     [Fact]
-    public void PassthroughPluginHost_ThreadBoundEventFromNativeThread_IsDiscarded()
+    public void PipelinePluginHost_ThreadBoundEventFromNativeThread_IsDiscarded()
     {
         // Arrange
         var plugin = new RecordingPlugin();
-        using var host = new PassthroughPluginHost(plugin, NullLogger<PassthroughPluginHost>.Instance);
+        using var host = new PipelinePluginHost(plugin, NullLoggerFactory.Instance);
 
         // Act
         var state = host.ProcessEvent(SyncEventBuilder.FieldRead(NativeThread));

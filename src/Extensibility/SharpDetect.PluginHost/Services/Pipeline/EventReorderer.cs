@@ -7,11 +7,11 @@ using Microsoft.Extensions.Logging;
 using SharpDetect.Core.Events;
 using SharpDetect.Core.Events.Profiler;
 using SharpDetect.Core.Plugins;
-using SharpDetect.PluginHost.Services.Strategies.Shadows;
+using SharpDetect.PluginHost.Services.Pipeline.Shadows;
 
-namespace SharpDetect.PluginHost.Services.Strategies;
+namespace SharpDetect.PluginHost.Services.Pipeline;
 
-internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<ReorderingPluginHost> logger) : IPluginHost, IDisposable
+internal sealed class EventReorderer(RecordedEventDelegate next, ILogger<EventReorderer> logger) : IRecordedEventPipelineStage, IDisposable
 {
     private readonly Dictionary<ProcessTrackedObjectId, ShadowLock> _locks = [];
     private readonly Dictionary<ProcessTrackedObjectId, ShadowTask> _tasks = [];
@@ -62,7 +62,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
 
             // Other threads may already depend on process-wide metadata - do not hold it back with this thread
             if (IsProcessWideMetadata(recordedEvent.EventArgs))
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
 
             if (recordedEvent.EventArgs is MethodEnterWithArgumentsRecordedEvent deferredEnter &&
                 (RecordedEventType)deferredEnter.Interpretation == RecordedEventType.ThreadStartCore)
@@ -80,7 +80,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             MethodUnwoundRecordedEvent unwound => HandleUnwind(recordedEvent, unwound.Interpretation, thread.Id, thread),
             ThreadDestroyRecordedEvent destroy => HandleThreadDestroy(recordedEvent, destroy),
             GarbageCollectedTrackedObjectsRecordedEvent gc => HandleGarbageCollectedTrackedObjects(recordedEvent, gc),
-            _ => inner.ProcessEvent(recordedEvent)
+            _ => next(recordedEvent)
         };
     }
 
@@ -97,7 +97,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             case RecordedEventType.LockTryAcquire:
             case RecordedEventType.TaskJoinStart:
                 thread.SyncTargetStack.Push(ReadTargetId(enter.ArgumentValues, tid.ProcessId));
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
 
             case RecordedEventType.LockRelease:
             {
@@ -105,7 +105,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
                 var lockTaken = enter.ArgumentValues.Length <= nint.Size ||
                     MemoryMarshal.Read<bool>(enter.ArgumentValues.AsSpan()[nint.Size..]);
 
-                var result = inner.ProcessEvent(recordedEvent);
+                var result = next(recordedEvent);
                 if (lockTaken && _locks.TryGetValue(lockId, out var shadow))
                     EnqueueDrain(shadow.Release(tid));
                 return result;
@@ -116,7 +116,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
                 var taskId = ReadTargetId(enter.ArgumentValues, tid.ProcessId);
                 thread.SyncTargetStack.Push(taskId);
                 GetOrCreateTask(taskId).AttachOwner(tid);
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
             }
 
             case RecordedEventType.MonitorWaitAttempt:
@@ -127,14 +127,14 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
                 {
                     // Waiting without ownership throws at runtime
                     // We are not pushing the target (there won't be matching reacquire
-                    return inner.ProcessEvent(recordedEvent);
+                    return next(recordedEvent);
                 }
 
                 thread.SyncTargetStack.Push(target);
                 thread.SuspendedWaitCount = suspendedCount.Value;
                 if (nextWaiter is not null)
                     _drainQueue.Enqueue(nextWaiter.Value);
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
             }
 
             case RecordedEventType.ThreadStartCore:
@@ -143,21 +143,21 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
                 _pendingThreadStarts.Remove(objectId);
                 if (_pendingThreadStartWaiters.Remove(objectId, out var childThread))
                     _drainQueue.Enqueue(childThread.Id);
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
             }
 
             case RecordedEventType.ThreadStartCallback:
             {
                 var objectId = ReadTargetId(enter.ArgumentValues, tid.ProcessId);
                 if (!_pendingThreadStarts.Contains(objectId))
-                    return inner.ProcessEvent(recordedEvent);
+                    return next(recordedEvent);
                 
                 _pendingThreadStartWaiters[objectId] = thread;
                 return Defer(thread, objectId);
             }
 
             default:
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
         }
     }
 
@@ -176,7 +176,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
                 return HandleAcquireResult(recordedEvent, tid, thread, ReadBoolOrDefault(returnValue, byRefArgumentValues, true));
 
             case RecordedEventType.LockReleaseResult:
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
 
             case RecordedEventType.MonitorWaitResult:
                 return HandleWaitResult(recordedEvent, tid, thread);
@@ -191,7 +191,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             case RecordedEventType.MonitorPulseAllResult:
             case RecordedEventType.ThreadJoinResult:
             default:
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
         }
     }
 
@@ -207,32 +207,32 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             case RecordedEventType.LockAcquireResult:
             case RecordedEventType.TaskJoinFinish:
                 TryPopTarget(thread, out _);
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
             case RecordedEventType.MonitorWaitResult:
                 return HandleWaitResult(recordedEvent, tid, thread);
             case RecordedEventType.TaskComplete:
                 return HandleTaskComplete(recordedEvent, thread);
             default:
-                return inner.ProcessEvent(recordedEvent);
+                return next(recordedEvent);
         }
     }
 
     private RecordedEventState HandleAcquireResult(RecordedEvent recordedEvent, ProcessThreadId tid, ShadowThread thread, bool success)
     {
         if (!TryPeekTarget(thread, out var lockId))
-            return inner.ProcessEvent(recordedEvent);
+            return next(recordedEvent);
 
         if (success && !GetOrCreateLock(lockId).TryAcquire(tid))
             return Defer(thread, lockId);
         
         thread.SyncTargetStack.Pop();
-        return inner.ProcessEvent(recordedEvent);
+        return next(recordedEvent);
     }
 
     private RecordedEventState HandleWaitResult(RecordedEvent recordedEvent, ProcessThreadId tid, ShadowThread thread)
     {
         if (!TryPeekTarget(thread, out var lockId))
-            return inner.ProcessEvent(recordedEvent);
+            return next(recordedEvent);
 
 
         var suspended = thread.SuspendedWaitCount ?? 1;
@@ -241,15 +241,15 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
         
         thread.SyncTargetStack.Pop();
         thread.SuspendedWaitCount = null;
-        return inner.ProcessEvent(recordedEvent);
+        return next(recordedEvent);
     }
 
     private RecordedEventState HandleTaskComplete(RecordedEvent recordedEvent, ShadowThread thread)
     {
         if (!TryPopTarget(thread, out var taskId))
-            return inner.ProcessEvent(recordedEvent);
+            return next(recordedEvent);
 
-        var result = inner.ProcessEvent(recordedEvent);
+        var result = next(recordedEvent);
         foreach (var waiter in GetOrCreateTask(taskId).Complete())
             _drainQueue.Enqueue(waiter);
         
@@ -259,12 +259,12 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
     private RecordedEventState HandleTaskJoinFinish(RecordedEvent recordedEvent, ProcessThreadId tid, ShadowThread thread, bool success)
     {
         if (!TryPeekTarget(thread, out var taskId))
-            return inner.ProcessEvent(recordedEvent);
+            return next(recordedEvent);
 
         if (!success)
         {
             thread.SyncTargetStack.Pop();
-            return inner.ProcessEvent(recordedEvent);
+            return next(recordedEvent);
         }
 
         // Only tasks whose start we observed can defer; others like Task.CompletedTask are pass-through
@@ -272,7 +272,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             return Defer(thread, taskId);
 
         thread.SyncTargetStack.Pop();
-        return inner.ProcessEvent(recordedEvent);
+        return next(recordedEvent);
     }
 
     private RecordedEventState HandleThreadDestroy(RecordedEvent recordedEvent, ThreadDestroyRecordedEvent destroy)
@@ -283,12 +283,12 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
         foreach (var (lockId, shadow) in _locks)
         {
             shadow.RemoveWaiter(destroyedTid);
-            var next = shadow.AbandonByDestroy(destroyedTid);
-            if (next is null)
+            var nextThreadId = shadow.AbandonByDestroy(destroyedTid);
+            if (nextThreadId is null)
                 continue;
             
             logger.LogWarning("Thread {Thread} destroyed while still owning lock {Lock}.", destroyedTid, lockId);
-            _drainQueue.Enqueue(next.Value);
+            _drainQueue.Enqueue(nextThreadId.Value);
         }
 
         foreach (var (taskId, shadow) in _tasks)
@@ -306,7 +306,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             HandleDestroyedThreadPendingQueue(pid, destroyedTid, destroyedThread);
 
         _threads.Remove(destroyedTid);
-        return inner.ProcessEvent(recordedEvent);
+        return next(recordedEvent);
     }
 
     private void HandleDestroyedThreadPendingQueue(uint pid, ProcessThreadId destroyedTid, ShadowThread destroyedThread)
@@ -371,7 +371,7 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
             }
         }
 
-        return inner.ProcessEvent(recordedEvent);
+        return next(recordedEvent);
     }
 
     private RecordedEventState DrainPendingThreads()
@@ -521,8 +521,5 @@ internal sealed class ReorderingPluginHost(IPluginHost inner, ILogger<Reordering
                 Stopwatch.GetElapsedTime(thread.BlockedSinceTimestamp),
                 residualState);
         }
-
-        if (inner is IDisposable disposable)
-            disposable.Dispose();
     }
 }

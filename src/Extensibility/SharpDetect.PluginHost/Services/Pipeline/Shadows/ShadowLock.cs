@@ -4,7 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using SharpDetect.Core.Plugins;
 
-namespace SharpDetect.PluginHost.Services.Strategies.Shadows;
+namespace SharpDetect.PluginHost.Services.Pipeline.Shadows;
 
 internal sealed class ShadowLock
 {

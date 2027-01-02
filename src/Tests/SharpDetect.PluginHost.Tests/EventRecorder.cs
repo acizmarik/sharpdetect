@@ -6,7 +6,7 @@ using SharpDetect.Core.Plugins;
 
 namespace SharpDetect.PluginHost.Tests;
 
-internal sealed class RecordingPluginHost : IPluginHost
+internal sealed class EventRecorder
 {
     public List<RecordedEvent> Dispatched { get; } = [];
 

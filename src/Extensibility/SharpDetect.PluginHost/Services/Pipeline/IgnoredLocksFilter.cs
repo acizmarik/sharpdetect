@@ -6,12 +6,11 @@ using System.Runtime.InteropServices;
 using SharpDetect.Core.Events;
 using SharpDetect.Core.Plugins;
 
-namespace SharpDetect.PluginHost.Services.Strategies;
+namespace SharpDetect.PluginHost.Services.Pipeline;
 
-internal sealed class IgnoredLocksFilterPluginHost(IPluginHost inner) : IPluginHost, IDisposable
+internal sealed class IgnoredLocksFilter(RecordedEventDelegate next) : IRecordedEventPipelineStage
 {
     private readonly Dictionary<ProcessThreadId, int> _ignoredLocksDepths = [];
-    private bool _isDisposed;
 
     public RecordedEventState ProcessEvent(RecordedEvent recordedEvent)
     {
@@ -42,7 +41,7 @@ internal sealed class IgnoredLocksFilterPluginHost(IPluginHost inner) : IPluginH
             _ignoredLocksDepths.Remove(new ProcessThreadId(recordedEvent.Metadata.Pid, destroy.ThreadId));
         }
 
-        return inner.ProcessEvent(recordedEvent);
+        return next(recordedEvent);
     }
 
     private static ProcessThreadId GetThreadId(RecordedEvent recordedEvent)
@@ -71,14 +70,4 @@ internal sealed class IgnoredLocksFilterPluginHost(IPluginHost inner) : IPluginH
             RecordedEventType.WaitHandleWaitResult or
             RecordedEventType.EventWaitHandleSet or
             RecordedEventType.EventWaitHandleSetResult;
-
-    public void Dispose()
-    {
-        if (_isDisposed)
-            return;
-
-        _isDisposed = true;
-        if (inner is IDisposable disposable)
-            disposable.Dispose();
-    }
 }
